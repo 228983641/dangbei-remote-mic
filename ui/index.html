@@ -731,6 +731,17 @@
                 <option value="toggle">强制点按切换 (Toggle)</option>
               </select>
             </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">松手后自动发送消息（默认关闭）</div>
+                <div class="setting-sub">关闭时仅上屏文字，核对无误后再按 OK 键手动发送；开启后松开语音键自动按 Enter 发送</div>
+              </div>
+              <label class="switch">
+                <input id="chkAutoSend" type="checkbox" onchange="saveCfg({ auto_send_after_voice: this.checked }); showToast(this.checked ? '已开启：松手自动发送' : '已关闭：改为手动按 OK 发送')" />
+                <span class="slider"></span>
+              </label>
+            </div>
           </div>
 
           <div class="card">
@@ -1427,6 +1438,9 @@
         if (!latestDownloadUrl && document.getElementById("updateBadge").textContent.startsWith("v")) {
           document.getElementById("updateBadge").textContent = "v" + s.app_version;
         }
+
+        const chkAutoSend = document.getElementById("chkAutoSend");
+        if (chkAutoSend) chkAutoSend.checked = !!s.config.auto_send_after_voice;
 
         if (!initDone) {
           initDone = true;

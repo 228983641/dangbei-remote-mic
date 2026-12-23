@@ -135,10 +135,11 @@ class DangbeiMicBridge:
     def apply_ai_key_preset(self) -> Dict:
         return self.update_config({
             "ai_key_mapping_enabled": True,
+            "auto_send_after_voice": False,
             "button_actions": dict(AI_CODING_PRESET_BINDINGS),
             "button_double_actions": dict(AI_CODING_PRESET_DOUBLE_BINDINGS),
             "button_long_actions": {
-                "side_red": "toggle_auto_send",
+                "side_red": "clear_input",
                 "side_white": "toggle_always_on_top",
             },
         })
