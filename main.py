@@ -44,7 +44,12 @@ def main():
     server_thread.start()
 
     if bridge.config.get("auto_start_service", True) and is_admin():
-        bridge.start()
+        # Start audio sink + ETW on a dedicated background thread AFTER WebView2 initializes
+        # so PortAudio WASAPI COM never collides with WebView2's main-thread STA COM apartment.
+        if args.headless:
+            bridge.start()
+        else:
+            threading.Timer(0.8, bridge.start).start()
 
     if args.headless:
         try:
