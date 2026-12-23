@@ -69,7 +69,7 @@ user32.PostThreadMessageW.restype = wt.BOOL
 
 # All physical buttons on the white Dangbei HBG RC remote (front + 2 side buttons)
 REMOTE_BUTTONS: List[Dict] = [
-    {"id": "power",      "name": "电源键 (多数仅红外)", "default_code": "cc:0x0030",  "default_action": "screen_toggle", "desc": "注：多数当贝遥控器电源键为纯红外(不发蓝牙包)；如需息屏/开屏建议绑到侧边红/白键或菜单键"},
+    {"id": "power",      "name": "电源键 (多数仅红外)", "default_code": "cc:0x0030",  "default_action": "blackout_toggle", "desc": "注：多数当贝遥控器电源键为纯红外(不发蓝牙包)；如按下无反应，请用已绑好「全屏纯黑模拟息屏」的主页键！"},
     {"id": "voice",      "name": "语音键",     "default_code": "kbd:0x3e",   "default_action": "voice_ptt",     "desc": "内置语音麦克风主按键（按住说话、松手上屏）", "locked": True},
     {"id": "up",         "name": "方向上",     "default_code": "kbd:0x52",   "default_action": "pgup",          "desc": "圆环上键：默认对话向上翻页 (不受鼠标位置影响)"},
     {"id": "down",       "name": "方向下",     "default_code": "kbd:0x51",   "default_action": "pgdn",          "desc": "圆环下键：默认对话向下翻页 (不受鼠标位置影响)"},
@@ -77,7 +77,7 @@ REMOTE_BUTTONS: List[Dict] = [
     {"id": "right",      "name": "方向右",     "default_code": "kbd:0x4f",   "default_action": "win_next",      "desc": "圆环右键：原生 Win32 瞬间切换到下一个软件窗口（连按依次轮换所有软件）"},
     {"id": "ok",         "name": "OK 确认键",  "default_code": "kbd:0x28",   "default_action": "send",          "desc": "圆环中心键：默认发送消息 (Enter)"},
     {"id": "back",       "name": "返回键",     "default_code": "cc:0x0224",  "default_action": "esc",           "desc": "方向环下方弧形键：默认返回/取消 (Esc)"},
-    {"id": "home",       "name": "主页键",     "default_code": "cc:0x0223",  "default_action": "none",          "desc": "左下房子键：注：浏览器会强制原生响应主页键，切软件请直接用左右键"},
+    {"id": "home",       "name": "主页键",     "default_code": "cc:0x0223",  "default_action": "blackout_toggle", "desc": "左下房子键：已自动屏蔽浏览器首页，默认绑定「全屏纯黑模拟息屏」（按一下全屏黑屏，再按一下恢复）"},
     {"id": "menu",       "name": "菜单键 ☰",   "default_code": "cc:0x0040",  "default_action": "paste",         "desc": "右下三横菜单键：默认粘贴 (Ctrl+V)"},
     {"id": "vol_up",     "name": "音量 +",     "default_code": "cc:0x00e9",  "default_action": "none",          "desc": "音量加键：默认保持系统音量调节"},
     {"id": "vol_down",   "name": "音量 -",     "default_code": "cc:0x00ea",  "default_action": "none",          "desc": "音量减键：默认保持系统音量调节"},
@@ -114,7 +114,8 @@ ACTION_CATALOG: List[Dict] = [
     {"id": "win_prev",         "label": "🪟 切换到上一个软件窗口 (原生零延迟)", "group": "窗口与系统"},
     {"id": "win_task_view",    "label": "打开 Windows 任务视图 (Win+Tab)", "group": "窗口与系统"},
     {"id": "toggle_always_on_top", "label": "📌 当前窗口一键置顶 / 取消置顶", "group": "窗口与系统"},
-    {"id": "screen_toggle",    "label": "🌙 息屏 / 开屏切换",             "group": "窗口与系统"},
+    {"id": "blackout_toggle",  "label": "🖤 全屏纯黑模拟息屏 / 退出黑屏", "group": "窗口与系统"},
+    {"id": "screen_toggle",    "label": "🌙 硬件显示器息屏 / 开屏切换",    "group": "窗口与系统"},
     {"id": "qq_screenshot",    "label": "📸 QQ 截图 (Ctrl+Alt+A)",        "group": "窗口与系统"},
     {"id": "screenshot",       "label": "📸 Windows 区域截图 (Win+Shift+S)", "group": "窗口与系统"},
     {"id": "show_desktop",     "label": "老板键 / 返回桌面 (Win+D)",    "group": "窗口与系统"},
@@ -123,14 +124,14 @@ ACTION_CATALOG: List[Dict] = [
 ]
 
 AI_CODING_PRESET_BINDINGS: Dict[str, str] = {
-    "power": "screen_toggle",
+    "power": "blackout_toggle",
     "up": "pgup",
     "down": "pgdn",
     "left": "win_prev",
     "right": "win_next",
     "ok": "send",
     "back": "esc",
-    "home": "none",
+    "home": "blackout_toggle",
     "menu": "paste",
     "vol_up": "none",
     "vol_down": "none",
@@ -238,6 +239,112 @@ def _switch_window_native(step: int) -> str:
         return title[:28]
 
 
+_blackout_lock = threading.Lock()
+_blackout_hwnd: Optional[int] = None
+_blackout_tid: Optional[int] = None
+_blackout_wndproc_ref = None
+_blackout_class_registered = False
+
+WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+user32.DefWindowProcW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+user32.DefWindowProcW.restype = ctypes.c_ssize_t
+
+
+class WNDCLASSW(ctypes.Structure):
+    _fields_ = [
+        ("style", wt.UINT),
+        ("lpfnWndProc", WNDPROC),
+        ("cbClsExtra", ctypes.c_int),
+        ("cbWndExtra", ctypes.c_int),
+        ("hInstance", wt.HINSTANCE),
+        ("hIcon", wt.HICON),
+        ("hCursor", wt.HICON),
+        ("hbrBackground", wt.HBRUSH),
+        ("lpszMenuName", wt.LPCWSTR),
+        ("lpszClassName", wt.LPCWSTR),
+    ]
+
+
+def _toggle_blackout_overlay() -> bool:
+    """Toggle a borderless topmost pure-black window across all monitors (simulated screen-off)."""
+    global _blackout_hwnd, _blackout_tid, _blackout_wndproc_ref, _blackout_class_registered
+    with _blackout_lock:
+        if _blackout_hwnd:
+            hwnd = _blackout_hwnd
+            tid = _blackout_tid
+            _blackout_hwnd = None
+            _blackout_tid = None
+            try:
+                user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
+                if tid:
+                    user32.PostThreadMessageW(tid, 0x0012, 0, 0)  # WM_QUIT
+            except Exception:
+                pass
+            return False
+
+        def _blackout_thread():
+            global _blackout_hwnd, _blackout_tid, _blackout_wndproc_ref, _blackout_class_registered
+            _blackout_tid = kernel32.GetCurrentThreadId()
+            hinst = kernel32.GetModuleHandleW(None)
+            cls_name = "DangbeiBlackoutOverlay"
+
+            @WNDPROC
+            def _wndproc(hwnd, msg, wp, lp):
+                if msg in (0x0002, 0x0010):  # WM_DESTROY / WM_CLOSE
+                    user32.DestroyWindow(hwnd)
+                    user32.PostQuitMessage(0)
+                    return 0
+                if msg == 0x0100 and wp == 0x1B:  # Esc exits blackout
+                    user32.PostMessageW(hwnd, 0x0010, 0, 0)
+                    return 0
+                if msg == 0x0201:  # Left mouse click also exits blackout safely
+                    user32.PostMessageW(hwnd, 0x0010, 0, 0)
+                    return 0
+                return user32.DefWindowProcW(hwnd, msg, wp, lp)
+
+            _blackout_wndproc_ref = _wndproc
+            if not _blackout_class_registered:
+                wc = WNDCLASSW()
+                wc.lpfnWndProc = _blackout_wndproc_ref
+                wc.hInstance = hinst
+                wc.hbrBackground = ctypes.windll.gdi32.GetStockObject(4)  # BLACK_BRUSH
+                wc.lpszClassName = cls_name
+                user32.RegisterClassW(ctypes.byref(wc))
+                _blackout_class_registered = True
+
+            vx = user32.GetSystemMetrics(76)  # SM_XVIRTUALSCREEN
+            vy = user32.GetSystemMetrics(77)  # SM_YVIRTUALSCREEN
+            vw = user32.GetSystemMetrics(78)  # SM_CXVIRTUALSCREEN
+            vh = user32.GetSystemMetrics(79)  # SM_CYVIRTUALSCREEN
+            if vw <= 0 or vh <= 0:
+                vx, vy = 0, 0
+                vw = user32.GetSystemMetrics(0)
+                vh = user32.GetSystemMetrics(1)
+
+            WS_POPUP = 0x80000000
+            WS_VISIBLE = 0x10000000
+            WS_EX_TOPMOST_TOOL = 0x00000008 | 0x00000080
+            hwnd = user32.CreateWindowExW(
+                WS_EX_TOPMOST_TOOL, cls_name, "", WS_POPUP | WS_VISIBLE,
+                vx, vy, vw, vh, None, None, hinst, None,
+            )
+            _blackout_hwnd = hwnd
+            if hwnd:
+                user32.SetWindowPos(hwnd, HWND_TOPMOST, vx, vy, vw, vh, 0x0040)
+                user32.SetForegroundWindow(hwnd)
+                msg = wt.MSG()
+                while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                    user32.TranslateMessage(ctypes.byref(msg))
+                    user32.DispatchMessageW(ctypes.byref(msg))
+            with _blackout_lock:
+                if _blackout_hwnd == hwnd:
+                    _blackout_hwnd = None
+                    _blackout_tid = None
+
+        threading.Thread(target=_blackout_thread, name="BlackoutOverlay", daemon=True).start()
+        return True
+
+
 def _toggle_always_on_top() -> bool:
     hwnd = user32.GetForegroundWindow()
     if not hwnd:
@@ -277,6 +384,8 @@ def execute_action(
         tap_hotkey("pgdn")
     elif action_id in ("task_view", "win_task_view"):
         tap_hotkey("lwin+tab")
+    elif action_id == "blackout_toggle":
+        _toggle_blackout_overlay()
     elif action_id == "screen_toggle":
         _toggle_screen_power()
     elif action_id == "switch_ime":

@@ -218,11 +218,13 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
         toggled_auto = []
         keybd_calls = []
 
+        toggled_blackout = []
         switched_wins = []
         with (
             patch("src.key_mapper.tap_hotkey", side_effect=lambda hk: sent_hotkeys.append(hk)),
             patch("src.key_mapper._mouse_wheel", side_effect=lambda d: sent_wheels.append(d)),
             patch("src.key_mapper._toggle_screen_power", side_effect=lambda: toggled_screen.append(1)),
+            patch("src.key_mapper._toggle_blackout_overlay", side_effect=lambda: (toggled_blackout.append(1), True)[1]),
             patch("src.key_mapper._toggle_always_on_top", side_effect=lambda: (toggled_top.append(1), True)[1]),
             patch("src.key_mapper._switch_window_native", side_effect=lambda step: (switched_wins.append(step), "DemoWin")[1]),
             patch("src.key_mapper.user32.keybd_event", side_effect=lambda vk, *a: keybd_calls.append(vk)),
@@ -243,6 +245,7 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
         self.assertEqual(switched_wins, [1, -1])
         self.assertEqual(sent_wheels, [120, -120])
         self.assertEqual(len(toggled_screen), 1)
+        self.assertEqual(len(toggled_blackout), 1)
         self.assertEqual(len(toggled_top), 1)
         self.assertGreaterEqual(len(notified), 1)
         self.assertEqual(len(switched_ime), 1)
