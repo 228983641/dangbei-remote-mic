@@ -145,6 +145,25 @@ powershell -ExecutionPolicy Bypass -File build_exe.ps1
 
 ---
 
+## ❤️ 赞赏与支持
+
+如果 **当贝无线麦** 帮你省下了一个麦克风的钱、提升了 AI 语音输入效率，欢迎请作者喝杯咖啡 ☕（也可在软件内「✨ 支持」页直接扫码）：
+
+<table>
+  <tr>
+    <td align="center">
+      <b>微信赞赏 / 收款码</b><br/><br/>
+      <img src="assets/donate_wechat.png" alt="微信收款码" width="220" />
+    </td>
+    <td align="center">
+      <b>支付宝收款码</b><br/><br/>
+      <img src="assets/donate_alipay.jpg" alt="支付宝收款码" width="220" />
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 开源协议
 
 本项目基于 [MIT License](LICENSE) 开源，欢迎提 Issue 或 PR 扩展更多遥控器型号与本地 ASR（如 `faster-whisper`）支持！

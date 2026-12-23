@@ -65,6 +65,21 @@ def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int =
             if path == "/api/update/progress":
                 self._send_json(get_update_progress())
                 return
+            if path in ("/assets/donate_wechat.png", "/assets/donate_alipay.jpg"):
+                fname = path.split("/")[-1]
+                fp = RESOURCE_ROOT / "assets" / fname
+                if not fp.exists():
+                    self._send_json({"error": "not_found"}, 404)
+                    return
+                ctype = "image/png" if fname.endswith(".png") else "image/jpeg"
+                raw = fp.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path == "/api/test/audio.wav":
                 if not TEST_WAV_PATH.exists():
                     self._send_json({"error": "no_recording"}, 404)
