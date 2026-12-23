@@ -295,6 +295,15 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
             time.sleep(0.42)
             self.assertEqual(executed, ["win_clipboard"])
 
+    def test_10_blackout_overlay_rapid_toggle_no_crash(self):
+        """Stress-test real Win32 blackout overlay open/close 6 times in a row (verifies zero WNDPROC GC crash)."""
+        from src.key_mapper import _toggle_blackout_overlay
+        for _ in range(3):
+            self.assertTrue(_toggle_blackout_overlay())
+            time.sleep(0.08)
+            self.assertFalse(_toggle_blackout_overlay())
+            time.sleep(0.08)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -242,7 +242,6 @@ def _switch_window_native(step: int) -> str:
 _blackout_lock = threading.Lock()
 _blackout_hwnd: Optional[int] = None
 _blackout_tid: Optional[int] = None
-_blackout_wndproc_ref = None
 _blackout_class_registered = False
 
 WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
@@ -265,52 +264,52 @@ class WNDCLASSW(ctypes.Structure):
     ]
 
 
+@WNDPROC
+def _BLACKOUT_WNDPROC(hwnd, msg, wp, lp):
+    if msg == 0x0010:  # WM_CLOSE
+        user32.DestroyWindow(hwnd)
+        return 0
+    if msg == 0x0002:  # WM_DESTROY
+        user32.PostQuitMessage(0)
+        return 0
+    if msg == 0x0100 and wp == 0x1B:  # Esc exits blackout
+        user32.PostMessageW(hwnd, 0x0010, 0, 0)
+        return 0
+    if msg == 0x0201:  # Left mouse click also exits blackout safely
+        user32.PostMessageW(hwnd, 0x0010, 0, 0)
+        return 0
+    return user32.DefWindowProcW(hwnd, msg, wp, lp)
+
+
 def _toggle_blackout_overlay() -> bool:
     """Toggle a borderless topmost pure-black window across all monitors (simulated screen-off)."""
-    global _blackout_hwnd, _blackout_tid, _blackout_wndproc_ref, _blackout_class_registered
+    global _blackout_hwnd, _blackout_tid, _blackout_class_registered
     with _blackout_lock:
         if _blackout_hwnd:
             hwnd = _blackout_hwnd
-            tid = _blackout_tid
             _blackout_hwnd = None
             _blackout_tid = None
             try:
                 user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
-                if tid:
-                    user32.PostThreadMessageW(tid, 0x0012, 0, 0)  # WM_QUIT
             except Exception:
                 pass
             return False
 
         def _blackout_thread():
-            global _blackout_hwnd, _blackout_tid, _blackout_wndproc_ref, _blackout_class_registered
-            _blackout_tid = kernel32.GetCurrentThreadId()
+            global _blackout_hwnd, _blackout_tid, _blackout_class_registered
+            tid = kernel32.GetCurrentThreadId()
             hinst = kernel32.GetModuleHandleW(None)
             cls_name = "DangbeiBlackoutOverlay"
 
-            @WNDPROC
-            def _wndproc(hwnd, msg, wp, lp):
-                if msg in (0x0002, 0x0010):  # WM_DESTROY / WM_CLOSE
-                    user32.DestroyWindow(hwnd)
-                    user32.PostQuitMessage(0)
-                    return 0
-                if msg == 0x0100 and wp == 0x1B:  # Esc exits blackout
-                    user32.PostMessageW(hwnd, 0x0010, 0, 0)
-                    return 0
-                if msg == 0x0201:  # Left mouse click also exits blackout safely
-                    user32.PostMessageW(hwnd, 0x0010, 0, 0)
-                    return 0
-                return user32.DefWindowProcW(hwnd, msg, wp, lp)
-
-            _blackout_wndproc_ref = _wndproc
-            if not _blackout_class_registered:
-                wc = WNDCLASSW()
-                wc.lpfnWndProc = _blackout_wndproc_ref
-                wc.hInstance = hinst
-                wc.hbrBackground = ctypes.windll.gdi32.GetStockObject(4)  # BLACK_BRUSH
-                wc.lpszClassName = cls_name
-                user32.RegisterClassW(ctypes.byref(wc))
-                _blackout_class_registered = True
+            with _blackout_lock:
+                if not _blackout_class_registered:
+                    wc = WNDCLASSW()
+                    wc.lpfnWndProc = _BLACKOUT_WNDPROC
+                    wc.hInstance = hinst
+                    wc.hbrBackground = ctypes.windll.gdi32.GetStockObject(4)  # BLACK_BRUSH
+                    wc.lpszClassName = cls_name
+                    user32.RegisterClassW(ctypes.byref(wc))
+                    _blackout_class_registered = True
 
             vx = user32.GetSystemMetrics(76)  # SM_XVIRTUALSCREEN
             vy = user32.GetSystemMetrics(77)  # SM_YVIRTUALSCREEN
@@ -328,7 +327,9 @@ def _toggle_blackout_overlay() -> bool:
                 WS_EX_TOPMOST_TOOL, cls_name, "", WS_POPUP | WS_VISIBLE,
                 vx, vy, vw, vh, None, None, hinst, None,
             )
-            _blackout_hwnd = hwnd
+            with _blackout_lock:
+                _blackout_hwnd = hwnd
+                _blackout_tid = tid
             if hwnd:
                 user32.SetWindowPos(hwnd, HWND_TOPMOST, vx, vy, vw, vh, 0x0040)
                 user32.SetForegroundWindow(hwnd)
