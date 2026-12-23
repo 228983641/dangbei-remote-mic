@@ -266,10 +266,6 @@ class DangbeiMicBridge:
                 threading.Thread(target=execute_action, args=("task_view",), daemon=True).start()
                 return
 
-            # Avoid double-Enter on OK (native HID keyboard already sends Enter)
-            if btn_id == "ok" and action_id == "send":
-                return
-
             if action_id and action_id != "none":
                 threading.Thread(
                     target=execute_action,
