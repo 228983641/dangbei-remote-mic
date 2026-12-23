@@ -115,6 +115,7 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
             b = DangbeiMicBridge()
             b.config["ai_key_mapping_enabled"] = True
             b.config["button_double_actions"] = {}
+            b.config["button_long_actions"] = {}
             b.config["button_actions"] = {
                 "power": "screen_toggle",
                 "up": "scroll_up",
@@ -264,7 +265,7 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
         with patch("src.bridge.save_config"), patch("src.bridge.execute_action", side_effect=fake_exec):
             b = DangbeiMicBridge()
             b.config["ai_key_mapping_enabled"] = True
-            b.config["button_double_actions"] = {}
+            b.config["button_long_actions"] = {}
             b.config["button_actions"] = {"side_red": "undo", "side_white": "wetype_phrases"}
             b.config["button_double_actions"] = {"side_red": "qq_screenshot", "side_white": "win_clipboard"}
 
@@ -303,6 +304,36 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
             time.sleep(0.08)
             self.assertFalse(_toggle_blackout_overlay())
             time.sleep(0.08)
+
+
+    def test_11_long_press_gesture_engine(self):
+        """Verify hold >=550ms fires long-press action and suppresses single-click on release."""
+        executed = []
+
+        def fake_exec(action_id, *args):
+            executed.append(action_id)
+
+        with patch("src.bridge.save_config"), patch("src.bridge.execute_action", side_effect=fake_exec):
+            b = DangbeiMicBridge()
+            b.config["ai_key_mapping_enabled"] = True
+            b.config["button_actions"] = {"side_red": "undo"}
+            b.config["button_double_actions"] = {"side_red": "qq_screenshot"}
+            b.config["button_long_actions"] = {"side_red": "toggle_auto_send"}
+
+            # 1. Hold side_red for 0.65s -> fires toggle_auto_send; release does NOT fire undo
+            b._on_key_report(bytes([0, 0, 0x40, 0, 0, 0, 0, 0]))
+            time.sleep(0.65)
+            b._on_key_report(bytes([0, 0, 0x00, 0, 0, 0, 0, 0]))
+            time.sleep(0.35)
+            self.assertEqual(executed, ["toggle_auto_send"])
+
+            # 2. Short tap side_red -> fires undo
+            executed.clear()
+            b._on_key_report(bytes([0, 0, 0x40, 0, 0, 0, 0, 0]))
+            time.sleep(0.06)
+            b._on_key_report(bytes([0, 0, 0x00, 0, 0, 0, 0, 0]))
+            time.sleep(0.35)
+            self.assertEqual(executed, ["undo"])
 
 
 if __name__ == "__main__":

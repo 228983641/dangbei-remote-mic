@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from typing import Dict
 
-APP_VERSION = "1.4.6"
+APP_VERSION = "1.5.0"
 
 if getattr(sys, "frozen", False):
     RESOURCE_ROOT = Path(sys._MEIPASS)
@@ -50,6 +50,10 @@ DEFAULT_CONFIG: Dict = {
     "button_double_actions": {
         "side_red": "qq_screenshot",
         "side_white": "win_clipboard",
+    },
+    "button_long_actions": {
+        "side_red": "toggle_auto_send",
+        "side_white": "toggle_always_on_top",
     },
     "button_codes": {
         "power": "cc:0x0030",

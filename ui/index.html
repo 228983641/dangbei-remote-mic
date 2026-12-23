@@ -237,16 +237,90 @@
     .ime-name { font-weight: 700; font-size: 13px; color: var(--text); }
     .ime-meta { font-size: 11.5px; color: var(--muted); }
 
-    /* Interactive Remote Layout (Tab 2) */
-    .remote-studio {
-      display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start;
+    /* Interactive 3-Column Center-Remote Keys Studio (Tab 2) */
+    .keys-studio-wrap {
+      position: relative; background: #fff; border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow-sm);
     }
-    .remote-stage {
-      background: linear-gradient(180deg, #f8fafc 0%, #eef2f9 100%);
-      border: 1px solid var(--border); border-radius: 16px;
-      padding: 18px 10px 14px; display: flex; flex-direction: column; align-items: center;
+    .keys-top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 10px; margin-bottom: 12px;
+      border-bottom: 1px solid #f1f5f9; flex-wrap: wrap;
     }
-    .remote-hint { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
+    .keys-board {
+      position: relative; display: grid;
+      grid-template-columns: 1fr 144px 1fr;
+      gap: 28px; align-items: center; min-height: 468px;
+    }
+    #leaderSvg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 1; overflow: visible;
+    }
+    .leader-path {
+      fill: none; stroke: #d6dfec; stroke-width: 1.4;
+      transition: stroke 0.16s, stroke-width 0.16s;
+    }
+    .leader-path.active { stroke: #1677ff; stroke-width: 2.3; }
+    .leader-path.hit { stroke: #10b981; stroke-width: 2.8; }
+
+    .key-col { display: flex; flex-direction: column; gap: 7px; position: relative; z-index: 2; }
+    .kcard {
+      display: grid; grid-template-columns: 62px 1fr 1fr 1fr; align-items: center;
+      gap: 6px; padding: 6px 8px; border-radius: 11px;
+      border: 1.3px solid var(--border); background: #fff;
+      transition: all 0.15s ease; cursor: pointer;
+    }
+    .kcard:hover { border-color: #93c5fd; background: #fafcff; }
+    .kcard.selected {
+      border-color: var(--primary); background: #eef6ff;
+      box-shadow: 0 3px 10px rgba(22, 119, 255, 0.12);
+    }
+    .kcard.live-hit {
+      border-color: #10b981 !important; background: #ecfdf5 !important;
+    }
+    .kcard-name {
+      font-weight: 700; font-size: 12.2px; color: var(--text);
+      text-align: center; line-height: 1.25;
+    }
+    .kslot {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 3px 4px; border-radius: 7px; transition: background 0.12s;
+    }
+    .kslot:hover { background: rgba(22, 119, 255, 0.08); }
+    .kslot-lbl { font-size: 10px; color: #94a3b8; line-height: 1; }
+    .kslot-val {
+      font-size: 11px; font-weight: 600; color: #334155;
+      background: #f1f5f9; border-radius: 5px; padding: 2px 6px;
+      max-width: 82px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      text-align: center; width: 100%;
+    }
+    .kslot-val.empty { background: transparent; color: #94a3b8; font-weight: 400; }
+    .kslot-val.set { background: #e0f0ff; color: #0958d9; }
+
+    .remote-center {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; z-index: 2;
+    }
+    .keys-bottom-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-top: 12px; padding-top: 10px;
+      border-top: 1px solid #f1f5f9; flex-wrap: wrap;
+    }
+
+    /* Action Picker Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.36);
+      backdrop-filter: blur(2px); z-index: 900;
+      display: none; align-items: center; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 440px; max-width: 92vw; background: #fff; border-radius: 16px;
+      padding: 18px 20px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      border: 1px solid var(--border);
+    }
+    .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .modal-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
 
     /* Realistic White Dangbei Remote */
     .remote-wrap { position: relative; width: 114px; height: 368px; }
@@ -523,33 +597,32 @@
           </div>
         </section>
 
-        <!-- TAB 2: 按键 (交互式实体当贝遥控器) -->
+        <!-- TAB 2: 按键 (中置实体当贝遥控器 + 左右贝塞尔连线 + 单击/双击/长按) -->
         <section id="tab-keys" class="tab-page">
-          <div class="card">
-            <div class="card-hdr">
-              <div class="card-title">
-                <span>当贝遥控器全按键可视化映射</span>
-                <span id="liveKeyBadge" class="badge badge-info">按下遥控器可实时高亮</span>
+          <div class="keys-studio-wrap">
+            <div class="keys-top-bar">
+              <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+                <span style="font-size:14.5px; font-weight:700;">当贝遥控器全按键映射</span>
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12.2px;">
+                  <input id="chkSwallowF5" type="checkbox" onchange="saveCfg({ swallow_f5: this.checked })" />
+                  <span>拦截 F5 防刷新</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12.2px;">
+                  <input id="chkKeyMap" type="checkbox" onchange="saveCfg({ ai_key_mapping_enabled: this.checked })" />
+                  <span>启用全按键智能映射</span>
+                </label>
               </div>
-              <div style="display:flex; gap:8px;">
-                <button class="btn btn-primary" onclick="applyAiPreset()">一键套用 AI 助手推荐布局</button>
-              </div>
+              <span id="liveKeyBadge" class="badge badge-info">按下遥控器可实时高亮对应连线</span>
             </div>
 
-            <div style="display:flex; gap:24px; padding-bottom:12px; border-bottom:1px solid #f1f5f9; margin-bottom:14px; flex-wrap:wrap;">
-              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input id="chkSwallowF5" type="checkbox" onchange="saveCfg({ swallow_f5: this.checked })" />
-                <span><strong>拦截语音键 F5</strong>（防止误刷新网页）</span>
-              </label>
-              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input id="chkKeyMap" type="checkbox" onchange="saveCfg({ ai_key_mapping_enabled: this.checked })" />
-                <span><strong>启用全按键智能映射</strong>（含电源息屏、方向键、侧边红白键）</span>
-              </label>
-            </div>
+            <div id="keysBoard" class="keys-board">
+              <svg id="leaderSvg"></svg>
 
-            <div class="remote-studio">
-              <!-- Left: 1:1 Interactive White Dangbei Remote -->
-              <div class="remote-stage">
+              <!-- Left Column: 7 Key Cards -->
+              <div id="leftKeyCol" class="key-col"></div>
+
+              <!-- Center: 1:1 White Dangbei Remote -->
+              <div class="remote-center">
                 <div class="remote-wrap">
                   <div class="remote-body">
                     <div class="remote-mic-hole"></div>
@@ -572,49 +645,45 @@
 
                     <div class="remote-brand">DANGBEI</div>
                   </div>
-                  <!-- Signature Right-Side Red & White Buttons -->
-                  <button class="rbtn r-side-red" data-btn="side_red" title="侧边红键（魔法键）" onclick="selectButton('side_red')"></button>
-                  <button class="rbtn r-side-white" data-btn="side_white" title="侧边白键（对焦键）" onclick="selectButton('side_white')"></button>
+                  <button class="rbtn r-side-red" data-btn="side_red" title="侧边红键 (F7)" onclick="selectButton('side_red')"></button>
+                  <button class="rbtn r-side-white" data-btn="side_white" title="侧边白键 (F6)" onclick="selectButton('side_white')"></button>
                 </div>
-                <div class="remote-hint">点击遥控器任意按键进行配置<br/>右侧凸出为 🔴侧边红键 / ⚪侧边白键</div>
               </div>
 
-              <!-- Right: Selected Button Inspector -->
-              <div>
-                <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px 16px;">
-                  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-                    <div id="selBtnTitle" style="font-size:15px; font-weight:700;">OK 确认键</div>
-                    <span id="selBtnCode" class="badge badge-info">kbd:0x28</span>
-                  </div>
-                  <div id="selBtnDesc" style="font-size:12px; color:var(--muted); margin-bottom:12px;"></div>
+              <!-- Right Column: 7 Key Cards -->
+              <div id="rightKeyCol" class="key-col"></div>
+            </div>
 
-                  <div id="selActionArea">
-                    <div style="font-size:12px; font-weight:600; margin-bottom:6px;">单击功能动作：</div>
-                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                      <select id="selActionSelect" style="flex:1; min-width:210px;" onchange="onSelectActionChange()"></select>
-                      <button id="btnLearnKey" class="btn btn-soft" onclick="toggleLearnKey()">按遥控器校准键码</button>
-                    </div>
-                    <div id="customActionRow" style="display:none; margin-top:8px; gap:8px; align-items:center;">
-                      <input id="customActionInput" type="text" placeholder="自定义组合键，如 lctrl+shift+p" style="flex:1;" />
-                      <button class="btn btn-primary" onclick="saveCustomButtonAction()">应用</button>
-                    </div>
-                    <div style="font-size:12px; font-weight:600; margin:10px 0 6px;">双击功能动作（可选，320ms 连按触发）：</div>
-                    <div style="display:flex; gap:8px; align-items:center;">
-                      <select id="selDoubleActionSelect" style="flex:1;" onchange="onSelectDoubleActionChange()"></select>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="tip-bar" style="margin-top:10px;">
-                  💡 <strong>侧边双键默认手势</strong>：🔴 <strong>侧边红键</strong> 单击=撤销重说 / 双击=QQ 截图 (Ctrl+Alt+A)；⚪ <strong>侧边白键</strong> 单击=微信输入法常用词 (V3) / 双击=系统剪贴板 (Win+V)。未响应的侧边键点「按遥控器校准键码」即可 1 秒自动识别！
-                </div>
-
-                <!-- Compact Overview of all key mappings -->
-                <div id="keySummaryGrid" class="key-summary"></div>
+            <div class="keys-bottom-bar">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <button id="btnLearnKey" class="btn btn-soft" onclick="toggleLearnKey()">校准选中按键键码</button>
+                <span id="keysHintText" style="font-size:12px; color:var(--muted);">点击任意卡片的「单击 / 双击 / 长按」即可快速修改绑定功能</span>
               </div>
+              <button class="btn" onclick="applyAiPreset()">恢复内置默认</button>
             </div>
           </div>
         </section>
+
+        <!-- Action Picker Modal -->
+        <div id="actionModal" class="modal-backdrop" onclick="if(event.target===this) closeActionModal()">
+          <div class="modal-box">
+            <div class="modal-title">
+              <span id="modalTitle">配置按键</span>
+              <span id="modalCode" class="badge badge-info">kbd:0x28</span>
+            </div>
+            <div id="modalSub" class="modal-sub"></div>
+            <div style="margin-bottom:10px;">
+              <select id="modalActionSelect" style="width:100%;" onchange="onModalSelectChange()"></select>
+            </div>
+            <div id="modalCustomRow" style="display:none; margin-bottom:10px; gap:8px;">
+              <input id="modalCustomInput" type="text" placeholder="自定义组合键，如 lctrl+shift+p" style="flex:1;" />
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+              <button class="btn" onclick="closeActionModal()">取消</button>
+              <button class="btn btn-primary" onclick="confirmModalAction()">保存</button>
+            </div>
+          </div>
+        </div>
 
         <!-- TAB 3: 语音 -->
         <section id="tab-voice" class="tab-page">
@@ -780,6 +849,9 @@
         const match = document.querySelector(`.nav-btn[data-tab="${id}"]`);
         if (match) match.classList.add("active");
       }
+      if (id === "keys") {
+        requestAnimationFrame(() => drawLeaderLines());
+      }
     }
 
     async function api(url, opt) {
@@ -862,43 +934,160 @@
       }
     }
 
-    function getActionLabel(actionId) {
-      if (!currentStatus) return actionId;
-      if (!actionId || actionId === "none") return "系统默认";
-      if (actionId === "voice_ptt") return "按住说话 (核心)";
-      if (actionId.startsWith("custom:")) return "自定义: " + actionId.slice(7);
-      const hit = (currentStatus.action_catalog || []).find(a => a.id === actionId);
-      return hit ? hit.label.split(" ")[0] : actionId;
+    const LEFT_KEYS = ["power", "up", "left", "down", "back", "home", "vol_down"];
+    const RIGHT_KEYS = ["voice", "ok", "right", "menu", "vol_up", "side_red", "side_white"];
+    const SHORT_NAMES = {
+      power: "电源", voice: "语音", up: "上", down: "下", left: "左", right: "右",
+      ok: "确定", back: "返回", home: "主页", menu: "菜单",
+      vol_up: "音量 +", vol_down: "音量 -", side_red: "🔴 红键", side_white: "⚪ 白键",
+    };
+    let modalCtx = { btnId: "", gesture: "single" };
+
+    function getShortActionLabel(actionId) {
+      if (!actionId || actionId === "none") return "未设置";
+      if (actionId === "voice_ptt") return "按住说话";
+      if (actionId.startsWith("custom:")) return actionId.slice(7);
+      const map = {
+        send: "发送", pgup: "上翻页", pgdn: "下翻页", scroll_up: "向上滚", scroll_down: "向下滚",
+        win_next: "下个窗口", win_prev: "上个窗口", win_task_view: "任务视图",
+        blackout_toggle: "全屏黑屏", screen_toggle: "息屏切换",
+        undo: "撤销重说", qq_screenshot: "QQ截图", screenshot: "系统截图",
+        wetype_phrases: "微信常用词", wetype_clipboard: "微信剪贴板", win_clipboard: "剪贴板",
+        toggle_auto_send: "自动发送", clear_input: "清空重说", switch_ime: "切输入法",
+        toggle_always_on_top: "窗口置顶", system_mute: "全局静音",
+        esc: "返回Esc", copy: "复制", paste: "粘贴", new_chat: "新对话",
+        show_desktop: "显示桌面", media_play_pause: "播放暂停",
+      };
+      return map[actionId] || actionId;
+    }
+
+    function renderKeysBoard() {
+      if (!currentStatus) return;
+      const sActs = currentStatus.config.button_actions || {};
+      const dActs = currentStatus.config.button_double_actions || {};
+      const lActs = currentStatus.config.button_long_actions || {};
+
+      function buildCol(containerId, keyIds) {
+        const el = document.getElementById(containerId);
+        el.innerHTML = "";
+        for (const bid of keyIds) {
+          const card = document.createElement("div");
+          card.className = "kcard" + (bid === selectedBtnId ? " selected" : "");
+          card.dataset.btn = bid;
+          card.onmouseenter = () => highlightLine(bid, true);
+          card.onmouseleave = () => highlightLine(bid, false);
+          card.onclick = () => selectButton(bid);
+
+          if (bid === "voice") {
+            card.innerHTML = `
+              <div class="kcard-name">${SHORT_NAMES[bid]}</div>
+              <div class="kslot" style="grid-column: span 3;">
+                <span class="kslot-lbl">核心语音主按键</span>
+                <span class="kslot-val set" style="max-width:100%;">按住说话 · 40ms 实时流</span>
+              </div>`;
+          } else {
+            const sv = sActs[bid] || "none";
+            const dv = dActs[bid] || "none";
+            const lv = lActs[bid] || "none";
+            card.innerHTML = `
+              <div class="kcard-name">${SHORT_NAMES[bid] || bid}</div>
+              <div class="kslot" onclick="event.stopPropagation(); openActionModal('${bid}','single')">
+                <span class="kslot-lbl">单击</span>
+                <span class="kslot-val ${sv !== 'none' ? 'set' : 'empty'}">${getShortActionLabel(sv)}</span>
+              </div>
+              <div class="kslot" onclick="event.stopPropagation(); openActionModal('${bid}','double')">
+                <span class="kslot-lbl">双击</span>
+                <span class="kslot-val ${dv !== 'none' ? 'set' : 'empty'}">${getShortActionLabel(dv)}</span>
+              </div>
+              <div class="kslot" onclick="event.stopPropagation(); openActionModal('${bid}','long')">
+                <span class="kslot-lbl">长按</span>
+                <span class="kslot-val ${lv !== 'none' ? 'set' : 'empty'}">${getShortActionLabel(lv)}</span>
+              </div>`;
+          }
+          el.appendChild(card);
+        }
+      }
+
+      buildCol("leftKeyCol", LEFT_KEYS);
+      buildCol("rightKeyCol", RIGHT_KEYS);
+      updateLearnButtonUI();
+      requestAnimationFrame(() => drawLeaderLines());
+    }
+
+    function drawLeaderLines() {
+      const board = document.getElementById("keysBoard");
+      const svg = document.getElementById("leaderSvg");
+      if (!board || !svg || board.offsetWidth === 0) return;
+      const bRect = board.getBoundingClientRect();
+      svg.setAttribute("viewBox", `0 0 ${bRect.width} ${bRect.height}`);
+      svg.innerHTML = "";
+
+      const allKeys = [...LEFT_KEYS, ...RIGHT_KEYS];
+      for (const bid of allKeys) {
+        const card = board.querySelector(`.kcard[data-btn="${bid}"]`);
+        const rbtn = board.querySelector(`.rbtn[data-btn="${bid}"]`);
+        if (!card || !rbtn) continue;
+        const cR = card.getBoundingClientRect();
+        const rR = rbtn.getBoundingClientRect();
+        const isLeft = LEFT_KEYS.includes(bid);
+
+        const x1 = (isLeft ? cR.right : cR.left) - bRect.left;
+        const y1 = (cR.top + cR.height / 2) - bRect.top;
+        const x2 = (rR.left + rR.width / 2) - bRect.left;
+        const y2 = (rR.top + rR.height / 2) - bRect.top;
+        const dx = Math.abs(x2 - x1) * 0.55;
+        const cx1 = isLeft ? x1 + dx : x1 - dx;
+        const cx2 = isLeft ? x2 - dx * 0.45 : x2 + dx * 0.45;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`);
+        path.setAttribute("class", "leader-path" + (bid === selectedBtnId ? " active" : ""));
+        path.dataset.btn = bid;
+        svg.appendChild(path);
+      }
+    }
+
+    function highlightLine(btnId, on) {
+      const p = document.querySelector(`.leader-path[data-btn="${btnId}"]`);
+      if (p) p.classList.toggle("active", on || btnId === selectedBtnId);
     }
 
     function selectButton(btnId) {
       selectedBtnId = btnId;
       document.querySelectorAll(".rbtn").forEach(b => b.classList.toggle("selected", b.dataset.btn === btnId));
-      document.querySelectorAll(".ks-pill").forEach(p => p.classList.toggle("selected", p.dataset.btn === btnId));
-      renderSelectedButtonPanel();
+      document.querySelectorAll(".kcard").forEach(c => c.classList.toggle("selected", c.dataset.btn === btnId));
+      document.querySelectorAll(".leader-path").forEach(p => p.classList.toggle("active", p.dataset.btn === btnId));
+      updateLearnButtonUI();
     }
 
-    function renderSelectedButtonPanel() {
-      if (!currentStatus) return;
-      const btn = (currentStatus.remote_buttons || []).find(b => b.id === selectedBtnId);
-      if (!btn) return;
-      const codes = currentStatus.config.button_codes || {};
-      const actions = currentStatus.config.button_actions || {};
-      const curCode = codes[btn.id] || btn.default_code;
-      const curAct = btn.locked ? "voice_ptt" : (actions[btn.id] || "none");
-
-      document.getElementById("selBtnTitle").textContent = btn.name;
-      document.getElementById("selBtnCode").textContent = curCode;
-      document.getElementById("selBtnDesc").textContent = btn.desc;
-
-      const area = document.getElementById("selActionArea");
-      if (btn.locked) {
-        area.style.display = "none";
-        return;
+    function updateLearnButtonUI() {
+      const learnBtn = document.getElementById("btnLearnKey");
+      if (!learnBtn || !currentStatus) return;
+      const name = SHORT_NAMES[selectedBtnId] || selectedBtnId;
+      if (currentStatus.learning_button_id) {
+        learnBtn.textContent = `等待按下「${SHORT_NAMES[currentStatus.learning_button_id] || currentStatus.learning_button_id}」... (点此取消)`;
+        learnBtn.className = "btn btn-danger";
+      } else {
+        learnBtn.textContent = `校准「${name}」键码`;
+        learnBtn.className = "btn btn-soft";
       }
-      area.style.display = "block";
+    }
 
-      const sel = document.getElementById("selActionSelect");
+    function openActionModal(btnId, gesture) {
+      selectButton(btnId);
+      modalCtx = { btnId, gesture };
+      const gLabel = gesture === "single" ? "单击" : (gesture === "double" ? "双击 (260ms 连按)" : "长按 (0.55秒)");
+      const btnObj = (currentStatus.remote_buttons || []).find(b => b.id === btnId);
+      const codes = currentStatus.config.button_codes || {};
+      const curCode = codes[btnId] || (btnObj ? btnObj.default_code : "");
+      const cfgKey = gesture === "single" ? "button_actions" : (gesture === "double" ? "button_double_actions" : "button_long_actions");
+      const curAct = (currentStatus.config[cfgKey] || {})[btnId] || "none";
+
+      document.getElementById("modalTitle").textContent = `${SHORT_NAMES[btnId] || btnId} · ${gLabel}`;
+      document.getElementById("modalCode").textContent = curCode;
+      document.getElementById("modalSub").textContent = btnObj ? btnObj.desc : "选择该手势要执行的动作";
+
+      const sel = document.getElementById("modalActionSelect");
       sel.innerHTML = "";
       const groups = {};
       for (const a of (currentStatus.action_catalog || [])) {
@@ -910,109 +1099,59 @@
         for (const it of items) {
           const op = document.createElement("option");
           op.value = it.id;
-          op.textContent = it.label;
+          op.textContent = it.id === "none" ? "未设置（不触发）" : it.label;
           if (curAct === it.id) op.selected = true;
           og.appendChild(op);
         }
         sel.appendChild(og);
       }
-      const customOp = document.createElement("option");
-      customOp.value = "__custom__";
-      customOp.textContent = "自定义快捷键组合...";
+      const cOp = document.createElement("option");
+      cOp.value = "__custom__";
+      cOp.textContent = "自定义快捷键组合...";
       const isCustom = curAct.startsWith("custom:");
-      if (isCustom) customOp.selected = true;
-      sel.appendChild(customOp);
+      if (isCustom) cOp.selected = true;
+      sel.appendChild(cOp);
 
-      const crow = document.getElementById("customActionRow");
-      crow.style.display = isCustom ? "flex" : "none";
-      if (isCustom) document.getElementById("customActionInput").value = curAct.slice(7);
-
-      // Populate Double-Click Action dropdown
-      const dsel = document.getElementById("selDoubleActionSelect");
-      const doubleActions = currentStatus.config.button_double_actions || {};
-      const curDbl = doubleActions[btn.id] || "none";
-      dsel.innerHTML = "";
-      for (const [gname, items] of Object.entries(groups)) {
-        const og = document.createElement("optgroup");
-        og.label = gname;
-        for (const it of items) {
-          const op = document.createElement("option");
-          op.value = it.id;
-          op.textContent = it.id === "none" ? "不启用双击（单击 0 延迟）" : it.label;
-          if (curDbl === it.id) op.selected = true;
-          og.appendChild(op);
-        }
-        dsel.appendChild(og);
-      }
-
-      const learnBtn = document.getElementById("btnLearnKey");
-      if (currentStatus.learning_button_id === btn.id) {
-        learnBtn.textContent = "等待按下遥控器... (点此取消)";
-        learnBtn.className = "btn btn-danger";
-      } else {
-        learnBtn.textContent = "按遥控器校准键码";
-        learnBtn.className = "btn btn-soft";
-      }
+      document.getElementById("modalCustomRow").style.display = isCustom ? "flex" : "none";
+      document.getElementById("modalCustomInput").value = isCustom ? curAct.slice(7) : "";
+      document.getElementById("actionModal").classList.add("open");
     }
 
-    function renderKeySummary() {
-      if (!currentStatus) return;
-      const grid = document.getElementById("keySummaryGrid");
-      grid.innerHTML = "";
-      const actions = currentStatus.config.button_actions || {};
-      const dactions = currentStatus.config.button_double_actions || {};
-      for (const b of (currentStatus.remote_buttons || [])) {
-        if (b.locked) continue;
-        const div = document.createElement("div");
-        div.className = "ks-pill" + (b.id === selectedBtnId ? " selected" : "");
-        div.dataset.btn = b.id;
-        div.onclick = () => selectButton(b.id);
-        const dbl = dactions[b.id];
-        const actTxt = (dbl && dbl !== "none") ? `${getActionLabel(actions[b.id])} / 双击:${getActionLabel(dbl)}` : getActionLabel(actions[b.id]);
-        div.innerHTML = `<span class="ks-name">${b.name}</span><span class="ks-act">${actTxt}</span>`;
-        grid.appendChild(div);
-      }
+    function onModalSelectChange() {
+      const v = document.getElementById("modalActionSelect").value;
+      document.getElementById("modalCustomRow").style.display = v === "__custom__" ? "flex" : "none";
     }
 
-    async function onSelectDoubleActionChange() {
-      const val = document.getElementById("selDoubleActionSelect").value;
-      const dactions = Object.assign({}, (currentStatus.config.button_double_actions || {}));
-      dactions[selectedBtnId] = val;
-      await saveCfg({ button_double_actions: dactions });
-      renderKeySummary();
-      showToast("已更新双击功能");
+    function closeActionModal() {
+      document.getElementById("actionModal").classList.remove("open");
     }
 
-    async function onSelectActionChange() {
-      const val = document.getElementById("selActionSelect").value;
+    async function confirmModalAction() {
+      const { btnId, gesture } = modalCtx;
+      let val = document.getElementById("modalActionSelect").value;
       if (val === "__custom__") {
-        document.getElementById("customActionRow").style.display = "flex";
-        return;
+        const raw = document.getElementById("modalCustomInput").value.trim();
+        if (!raw) { showToast("请填写自定义快捷键"); return; }
+        val = "custom:" + raw;
       }
-      document.getElementById("customActionRow").style.display = "none";
-      const actions = Object.assign({}, (currentStatus.config.button_actions || {}));
-      actions[selectedBtnId] = val;
-      await saveCfg({ button_actions: actions });
-      renderKeySummary();
-      showToast("已更新按键功能");
-    }
-
-    async function saveCustomButtonAction() {
-      const hk = document.getElementById("customActionInput").value.trim();
-      if (!hk) return;
-      const actions = Object.assign({}, (currentStatus.config.button_actions || {}));
-      actions[selectedBtnId] = "custom:" + hk;
-      await saveCfg({ button_actions: actions });
-      renderKeySummary();
-      showToast("已保存自定义快捷键：" + hk);
+      const cfgKey = gesture === "single" ? "button_actions" : (gesture === "double" ? "button_double_actions" : "button_long_actions");
+      const map = Object.assign({}, (currentStatus.config[cfgKey] || {}));
+      map[btnId] = val;
+      await saveCfg({ [cfgKey]: map });
+      closeActionModal();
+      renderKeysBoard();
+      showToast(`已更新「${SHORT_NAMES[btnId] || btnId}」配置`);
     }
 
     async function toggleLearnKey() {
-      const isLearning = currentStatus && currentStatus.learning_button_id === selectedBtnId;
+      if (selectedBtnId === "voice") { showToast("语音键为主麦按键，无需校准"); return; }
+      const isLearning = currentStatus && !!currentStatus.learning_button_id;
       await post("/api/keys/learn", { button_id: isLearning ? "" : selectedBtnId });
-      if (!isLearning) showToast("请现在按一下遥控器上对应的实体按键...");
+      if (!isLearning) showToast(`请现在按一下遥控器上的「${SHORT_NAMES[selectedBtnId] || selectedBtnId}」...`);
       poll(false);
     }
+
+    window.addEventListener("resize", () => drawLeaderLines());
 
     async function saveCfg(patch) {
       await post("/api/config", patch);
@@ -1155,8 +1294,7 @@
         if (s.toast && s.toast.message && s.toast.at > lastToastAt) {
           lastToastAt = s.toast.at;
           showToast(s.toast.message);
-          renderSelectedButtonPanel();
-          renderKeySummary();
+          renderKeysBoard();
         }
 
         // Live wave animation
@@ -1190,11 +1328,13 @@
           setBadge("liveKeyBadge", `最近按键：${s.last_key.name} (${s.last_key.code})`, "badge-ok");
           if (s.last_key.at > lastHitAt && s.last_key.id) {
             lastHitAt = s.last_key.at;
-            const rEl = document.querySelector(`.rbtn[data-btn="${s.last_key.id}"]`);
-            if (rEl) {
-              rEl.classList.add("live-hit");
-              setTimeout(() => rEl.classList.remove("live-hit"), 450);
-            }
+            const bid = s.last_key.id;
+            const rEl = document.querySelector(`.rbtn[data-btn="${bid}"]`);
+            const cEl = document.querySelector(`.kcard[data-btn="${bid}"]`);
+            const pEl = document.querySelector(`.leader-path[data-btn="${bid}"]`);
+            if (rEl) { rEl.classList.add("live-hit"); setTimeout(() => rEl.classList.remove("live-hit"), 450); }
+            if (cEl) { cEl.classList.add("live-hit"); setTimeout(() => cEl.classList.remove("live-hit"), 450); }
+            if (pEl) { pEl.classList.add("hit"); setTimeout(() => pEl.classList.remove("hit"), 450); }
           }
         } else {
           setBadge("stKey", s.config.swallow_f5 ? "F5防刷新已开" : "就绪", "badge-info");
@@ -1234,11 +1374,11 @@
           document.getElementById("timeoutLabel").textContent = s.config.voice_stop_timeout_ms + " ms";
           document.getElementById("imeModeOverride").value = s.config.ime_mode_override || "auto";
           renderImeGrid(s.ime_presets, s.config);
-          renderKeySummary();
+          renderKeysBoard();
           selectButton(selectedBtnId);
         } else {
           if (window._lastPreset !== s.config.ime_preset) renderImeGrid(s.ime_presets, s.config);
-          if (window._lastLearning !== s.learning_button_id) renderSelectedButtonPanel();
+          if (window._lastLearning !== s.learning_button_id) updateLearnButtonUI();
         }
         window._lastPreset = s.config.ime_preset;
         window._lastLearning = s.learning_button_id;

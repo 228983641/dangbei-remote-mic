@@ -68,8 +68,11 @@ class DangbeiMicBridge:
         # Smart Task View state machine (so Home / Left / Right open Task View and D-pad navigates smoothly)
         self._task_view_open = False
         self._task_view_ts = 0.0
-        # Double-click gesture timers per button_id
+        # Double-click & long-press gesture timers per button_id
         self._click_timers: Dict[str, threading.Timer] = {}
+        self._long_timers: Dict[str, threading.Timer] = {}
+        self._held_by_chan: Dict[str, str] = {}
+        self._long_fired = set()
         self._click_lock = threading.Lock()
 
         # Test recording state
@@ -134,6 +137,10 @@ class DangbeiMicBridge:
             "ai_key_mapping_enabled": True,
             "button_actions": dict(AI_CODING_PRESET_BINDINGS),
             "button_double_actions": dict(AI_CODING_PRESET_DOUBLE_BINDINGS),
+            "button_long_actions": {
+                "side_red": "toggle_auto_send",
+                "side_white": "toggle_always_on_top",
+            },
         })
 
     def start_learn_button(self, button_id: Optional[str]) -> Dict:
@@ -224,6 +231,52 @@ class DangbeiMicBridge:
     def _on_truncated(self):
         self._truncated_warning = True
 
+    def _dispatch_tap_or_double(self, btn_id: str, action_id: str):
+        double_action = self.config.get("button_double_actions", {}).get(btn_id, "none")
+        if double_action and double_action != "none":
+            with self._click_lock:
+                existing = self._click_timers.pop(btn_id, None)
+                if existing is not None:
+                    existing.cancel()
+                    threading.Thread(
+                        target=execute_action,
+                        args=(double_action, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast),
+                        daemon=True,
+                    ).start()
+                else:
+                    def _fire_single(aid=action_id, bid=btn_id):
+                        with self._click_lock:
+                            self._click_timers.pop(bid, None)
+                        if aid and aid != "none":
+                            execute_action(aid, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast)
+                    t = threading.Timer(0.26, _fire_single)
+                    t.daemon = True
+                    self._click_timers[btn_id] = t
+                    t.start()
+            return
+
+        if action_id and action_id != "none":
+            threading.Thread(
+                target=execute_action,
+                args=(action_id, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast),
+                daemon=True,
+            ).start()
+
+    def _handle_remote_release(self, chan: str):
+        with self._click_lock:
+            btn_id = self._held_by_chan.pop(chan, "")
+            if not btn_id:
+                return
+            lt = self._long_timers.pop(btn_id, None)
+            if lt is not None:
+                lt.cancel()
+            if btn_id in self._long_fired:
+                self._long_fired.discard(btn_id)
+                return
+        # Short press released before long-press threshold -> trigger single/double click
+        action_id = self.config.get("button_actions", {}).get(btn_id, "none")
+        self._dispatch_tap_or_double(btn_id, action_id)
+
     def _handle_remote_code(self, code_str: str):
         now = time.time()
         # Learning mode: bind the pressed remote code to the selected button
@@ -259,43 +312,37 @@ class DangbeiMicBridge:
 
         if self.config.get("ai_key_mapping_enabled") and btn_id and btn_id != "voice":
             action_id = self.config.get("button_actions", {}).get(btn_id, "none")
+            long_action = self.config.get("button_long_actions", {}).get(btn_id, "none")
+            chan = code_str.split(":")[0] if ":" in code_str else "raw"
 
-            double_action = self.config.get("button_double_actions", {}).get(btn_id, "none")
-            if double_action and double_action != "none":
-                # Dual-gesture mode: wait 320ms to distinguish single-click vs double-click
+            if long_action and long_action != "none" and chan in ("kbd", "cc"):
                 with self._click_lock:
-                    existing = self._click_timers.pop(btn_id, None)
-                    if existing is not None:
-                        existing.cancel()
-                        threading.Thread(
-                            target=execute_action,
-                            args=(double_action, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast),
-                            daemon=True,
-                        ).start()
-                    else:
-                        def _fire_single(aid=action_id, bid=btn_id):
-                            with self._click_lock:
-                                self._click_timers.pop(bid, None)
-                            if aid and aid != "none":
-                                execute_action(aid, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast)
-                        t = threading.Timer(0.26, _fire_single)
-                        t.daemon = True
-                        self._click_timers[btn_id] = t
-                        t.start()
+                    old_lt = self._long_timers.pop(btn_id, None)
+                    if old_lt is not None:
+                        old_lt.cancel()
+                    self._long_fired.discard(btn_id)
+                    self._held_by_chan[chan] = btn_id
+
+                    def _fire_long(laid=long_action, bid=btn_id):
+                        with self._click_lock:
+                            self._long_timers.pop(bid, None)
+                            self._long_fired.add(bid)
+                        execute_action(laid, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast)
+
+                    lt = threading.Timer(0.55, _fire_long)
+                    lt.daemon = True
+                    self._long_timers[btn_id] = lt
+                    lt.start()
                 return
 
-            if action_id and action_id != "none":
-                threading.Thread(
-                    target=execute_action,
-                    args=(action_id, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast),
-                    daemon=True,
-                ).start()
+            self._dispatch_tap_or_double(btn_id, action_id)
 
     def _on_key_report(self, report8: bytes):
         if len(report8) < 3:
             return
         code = report8[2]
         if code == 0x00:
+            self._handle_remote_release("kbd")
             return
         self._handle_remote_code(f"kbd:0x{code:02x}")
 
@@ -304,6 +351,7 @@ class DangbeiMicBridge:
             return
         usage = int.from_bytes(report6[0:2], "little")
         if usage == 0:
+            self._handle_remote_release("cc")
             return
         self._handle_remote_code(f"cc:0x{usage:04x}")
 

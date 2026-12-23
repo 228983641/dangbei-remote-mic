@@ -140,9 +140,9 @@ def main():
     win = webview.create_window(
         title=f"当贝无线麦 {APP_VERSION}",
         url=url,
-        width=920,
-        height=690,
-        min_size=(800, 560),
+        width=1040,
+        height=720,
+        min_size=(920, 620),
         hidden=args.minimized,
     )
     window_ref["win"] = win
