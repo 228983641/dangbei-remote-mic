@@ -32,6 +32,7 @@ EVENT_TRACE_REAL_TIME_MODE = 0x00000100
 PROCESS_TRACE_MODE_REAL_TIME = 0x00000100
 PROCESS_TRACE_MODE_EVENT_RECORD = 0x10000000
 EVENT_TRACE_CONTROL_STOP = 1
+EVENT_TRACE_CONTROL_FLUSH = 3
 EVENT_CONTROL_CODE_ENABLE_PROVIDER = 1
 INVALID_PROCESSTRACE_HANDLE = ctypes.c_uint64(-1).value
 ERROR_SUCCESS = 0
@@ -274,6 +275,7 @@ class BthEtwSniffer:
         self._session_handle = ctypes.c_uint64(0)
         self._trace_handle = ctypes.c_uint64(INVALID_PROCESSTRACE_HANDLE)
         self._thread: Optional[threading.Thread] = None
+        self._flush_thread: Optional[threading.Thread] = None
         self._stop_ev = threading.Event()
         self._running = False
         self._cb_ref = None
@@ -308,6 +310,23 @@ class BthEtwSniffer:
         self._running = True
         self._thread = threading.Thread(target=self._run_loop, name="BthEtwReader", daemon=True)
         self._thread.start()
+        self._flush_thread = threading.Thread(target=self._flush_loop, name="BthEtwFlusher", daemon=True)
+        self._flush_thread.start()
+
+    def _flush_loop(self):
+        """Actively flush the kernel ETW buffer every 40ms so audio latency is ~40ms instead of 1000ms."""
+        buf, props = _alloc_props(self.session_name)
+        total_size = len(buf)
+        while not self._stop_ev.is_set() and self._running:
+            time.sleep(0.04)
+            if self._stop_ev.is_set() or not self._session_handle.value:
+                break
+            try:
+                props.Wnode.BufferSize = total_size
+                props.LoggerNameOffset = ctypes.sizeof(EVENT_TRACE_PROPERTIES)
+                advapi32.ControlTraceW(self._session_handle, None, buf, EVENT_TRACE_CONTROL_FLUSH)
+            except Exception:
+                pass
 
     def stop_existing_session(self):
         buf, _ = _alloc_props(self.session_name)

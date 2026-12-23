@@ -3,6 +3,7 @@ Main bridge orchestrator connecting:
   BthEtwSniffer -> StreamingHbgDecoder -> VirtualMicSink + HotkeyController + F5SwallowHook + TestRecorder
 """
 
+from collections import deque
 import threading
 import time
 import wave
@@ -36,6 +37,7 @@ class DangbeiMicBridge:
 
         self.sniffer: Optional[BthEtwSniffer] = None
         self._lock = threading.Lock()
+        self._voice_lock = threading.Lock()
         self._running = False
         self._voice_active = False
         self._f5_held = False
@@ -44,6 +46,8 @@ class DangbeiMicBridge:
         self._level = 0.0
         self._error = ""
         self._truncated_warning = False
+        self._event_log = deque(maxlen=60)
+        self._session_frames = 0
 
         # Last received key info for UI feedback
         self._last_key_code = ""
@@ -58,6 +62,13 @@ class DangbeiMicBridge:
         self._watchdog_stop = threading.Event()
         self._watchdog_thread: Optional[threading.Thread] = None
 
+    def _log_event(self, kind: str, detail: str = ""):
+        self._event_log.append({
+            "t": round(time.time(), 3),
+            "kind": kind,
+            "detail": detail,
+        })
+
     def _apply_ime_config(self):
         preset_id = self.config.get("ime_preset", "wetype")
         if preset_id == "custom":
@@ -67,6 +78,9 @@ class DangbeiMicBridge:
             p = IME_PRESETS.get(preset_id, IME_PRESETS["wetype"])
             hk = p["hotkey"]
             mode = p["mode"]
+            override = self.config.get("ime_mode_override", "auto")
+            if override in ("hold", "toggle") and mode != "none":
+                mode = override
         self.hotkeys.configure(hk, mode)
 
     def update_config(self, patch: Dict) -> Dict:
@@ -162,29 +176,40 @@ class DangbeiMicBridge:
                 threading.Thread(target=tap_hotkey, args=(mapped,), daemon=True).start()
 
     def _on_f5_down(self):
-        self._f5_held = True
-        self._last_key_code = "0x3e"
-        self._last_key_name = "语音键 (F5)"
-        self._last_key_at = time.time()
-        if not self._voice_active:
-            self._voice_active = True
-            self._last_voice_t = time.time()
-            self.decoder.reset()
-            if not self._test_mode:
-                self.hotkeys.on_voice_start()
+        with self._voice_lock:
+            self._f5_held = True
+            self._last_key_code = "0x3e"
+            self._last_key_name = "语音键 (F5)"
+            self._last_key_at = time.time()
+            self._log_event("f5_down", f"active={self._voice_active}")
+            if not self._voice_active:
+                self._voice_active = True
+                self._session_frames = 0
+                self._last_voice_t = time.time()
+                self.decoder.reset()
+                if not self._test_mode:
+                    self._log_event("hotkey_start", f"{self.hotkeys.hotkey} ({self.hotkeys.mode})")
+                    self.hotkeys.on_voice_start()
 
     def _on_f5_up(self):
-        self._f5_held = False
-        self._f5_released_t = time.time()
+        with self._voice_lock:
+            self._f5_held = False
+            self._f5_released_t = time.time()
+            self._log_event("f5_up", f"frames={self._session_frames}")
 
     def _on_voice_frame(self, frame60: bytes):
         now = time.time()
-        self._last_voice_t = now
-        if not self._voice_active:
-            self._voice_active = True
-            self.decoder.reset()
-            if not self._test_mode:
-                self.hotkeys.on_voice_start()
+        with self._voice_lock:
+            self._last_voice_t = now
+            self._session_frames += 1
+            if self._session_frames == 1:
+                self._log_event("voice_first_frame", f"f5_held={self._f5_held}")
+            if not self._voice_active:
+                self._voice_active = True
+                self.decoder.reset()
+                if not self._test_mode:
+                    self._log_event("hotkey_start_etw", f"{self.hotkeys.hotkey} ({self.hotkeys.mode})")
+                    self.hotkeys.on_voice_start()
 
         pcm, rms = self.decoder.decode_frame60(frame60)
         self._level = min(1.0, rms * 4.5)
@@ -194,32 +219,37 @@ class DangbeiMicBridge:
             self.sink.push_pcm_16k(pcm)
 
     def _end_voice_session(self):
-        self._voice_active = False
-        self._f5_held = False
-        self._level = 0.0
-        if self._test_mode:
-            self._test_mode = False
-            if len(self._test_pcm) > 3200:
-                with wave.open(str(TEST_WAV_PATH), "wb") as wf:
-                    wf.setnchannels(1)
-                    wf.setsampwidth(2)
-                    wf.setframerate(16000)
-                    wf.writeframes(bytes(self._test_pcm))
-                self._has_test_wav = True
-        else:
-            self.hotkeys.on_voice_stop()
+        with self._voice_lock:
+            if not self._voice_active:
+                return
+            self._voice_active = False
+            self._f5_held = False
+            self._level = 0.0
+            self._log_event("voice_end", f"frames={self._session_frames}")
+            if self._test_mode:
+                self._test_mode = False
+                if len(self._test_pcm) > 3200:
+                    with wave.open(str(TEST_WAV_PATH), "wb") as wf:
+                        wf.setnchannels(1)
+                        wf.setsampwidth(2)
+                        wf.setframerate(16000)
+                        wf.writeframes(bytes(self._test_pcm))
+                    self._has_test_wav = True
+            else:
+                self._log_event("hotkey_stop", f"{self.hotkeys.hotkey} ({self.hotkeys.mode})")
+                self.hotkeys.on_voice_stop()
 
     def _watchdog_loop(self):
         while not self._watchdog_stop.is_set():
             if self._voice_active and not self._f5_held:
-                # Wait for ETW's final audio flush after F5 release before stopping IME
-                tail_s = max(0.85, float(self.config.get("voice_stop_timeout_ms", 1100)) / 1000.0)
+                # With 40ms active ETW flushing, tail audio arrives quickly after F5 release
+                tail_s = max(0.18, float(self.config.get("voice_stop_timeout_ms", 300)) / 1000.0)
                 now = time.time()
                 since_release = (now - self._f5_released_t) if self._f5_released_t > 0 else 999.0
                 since_audio = now - self._last_voice_t
-                if since_release >= tail_s and since_audio >= 0.45:
+                if since_release >= tail_s and since_audio >= 0.18:
                     self._end_voice_session()
-            time.sleep(0.03)
+            time.sleep(0.025)
 
     def get_status(self, force_diag: bool = False) -> Dict:
         diag = run_diagnostics(force=force_diag)
@@ -242,6 +272,8 @@ class DangbeiMicBridge:
             "stats": stats,
             "diagnostics": diag,
             "config": self.config,
+            "active_hotkey": {"hotkey": self.hotkeys.hotkey, "mode": self.hotkeys.mode},
+            "recent_events": list(self._event_log)[-20:],
             "ime_presets": list(IME_PRESETS.values()),
             "dangbei_keys": DANGBEI_KEYS,
         }

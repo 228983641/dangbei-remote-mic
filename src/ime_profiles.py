@@ -82,11 +82,15 @@ def parse_hotkey(hotkey_str: str) -> List[int]:
 
 def tap_hotkey(hotkey_str: str):
     vks = parse_hotkey(hotkey_str)
-    for vk in vks:
+    for idx, vk in enumerate(vks):
         _send_vk(vk, False)
-    time.sleep(0.03)
-    for vk in reversed(vks):
+        if idx < len(vks) - 1:
+            time.sleep(0.015)
+    time.sleep(0.04)
+    for idx, vk in enumerate(reversed(vks)):
         _send_vk(vk, True)
+        if idx < len(vks) - 1:
+            time.sleep(0.015)
 
 
 # Built-in mainstream voice IME presets
@@ -95,8 +99,8 @@ IME_PRESETS: Dict[str, Dict] = {
         "id": "wetype",
         "name": "微信输入法 (WeType)",
         "hotkey": "lalt+z",
-        "mode": "toggle",
-        "tip": "在微信输入法设置中开启「语音输入」并将麦克风选为 CABLE Output。默认使用点按切换 (Alt+Z 开始/结束)，避免长按 Alt 导致图标闪烁。",
+        "mode": "hold",
+        "tip": "在微信输入法设置中开启「语音输入」并将麦克风选为 CABLE Output。默认按住 Left Alt + Z 说话、松手结束（也可在下方切为点按切换模式）。",
     },
     "doubao": {
         "id": "doubao",
@@ -167,8 +171,10 @@ class HotkeyController:
         self._active = True
         if self.mode == "hold":
             self._held_vks = vks
-            for vk in vks:
+            for idx, vk in enumerate(vks):
                 _send_vk(vk, False)
+                if idx < len(vks) - 1:
+                    time.sleep(0.015)
         elif self.mode == "toggle":
             tap_hotkey(self.hotkey)
 
@@ -177,8 +183,10 @@ class HotkeyController:
             return
         self._active = False
         if self.mode == "hold":
-            for vk in reversed(self._held_vks):
+            for idx, vk in enumerate(reversed(self._held_vks)):
                 _send_vk(vk, True)
+                if idx < len(self._held_vks) - 1:
+                    time.sleep(0.015)
             self._held_vks = []
         elif self.mode == "toggle":
             tap_hotkey(self.hotkey)

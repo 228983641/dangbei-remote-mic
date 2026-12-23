@@ -400,6 +400,18 @@
               <button class="btn btn-primary" onclick="saveCustomIme()">保存</button>
             </div>
             <div id="imeTip" class="tip-bar">请选择你常用的语音输入法。</div>
+
+            <div class="setting-row" style="margin-top:8px;">
+              <div>
+                <div class="setting-title">热键触发方式</div>
+                <div class="setting-sub">若输入法设置为「按住说话」选按住，若为「点按开始/结束」选切换</div>
+              </div>
+              <select id="imeModeOverride" style="width:200px;" onchange="saveCfg({ ime_mode_override: this.value })">
+                <option value="auto">自动（随输入法预设）</option>
+                <option value="hold">按住说话 (Hold)</option>
+                <option value="toggle">点按切换 (Toggle)</option>
+              </select>
+            </div>
           </div>
 
           <div class="card">
@@ -421,18 +433,18 @@
 
             <div class="setting-row">
               <div>
-                <div class="setting-title">麦克风音量增益：<strong id="gainLabel">+8.0 dB</strong></div>
-                <div class="setting-sub">觉得识别声音偏小时可适当调大（推荐 +6 ~ +12 dB）</div>
+                <div class="setting-title">麦克风音量增益：<strong id="gainLabel">+14.0 dB</strong></div>
+                <div class="setting-sub">觉得识别声音偏小时可适当调大（推荐 +12 ~ +18 dB）</div>
               </div>
-              <input id="gainSlider" type="range" min="0" max="18" step="1" value="8" style="width:200px;" oninput="onGainInput(this.value)" onchange="saveCfg({ gain_db: Number(this.value) })" />
+              <input id="gainSlider" type="range" min="0" max="24" step="1" value="14" style="width:200px;" oninput="onGainInput(this.value)" onchange="saveCfg({ gain_db: Number(this.value) })" />
             </div>
 
             <div class="setting-row">
               <div>
-                <div class="setting-title">松手停麦缓冲：<strong id="timeoutLabel">1100 ms</strong></div>
-                <div class="setting-sub">松开语音键后等待 ETW 尾音流播完再释放输入法热键（推荐 1000~1200 ms）</div>
+                <div class="setting-title">松手停麦缓冲：<strong id="timeoutLabel">300 ms</strong></div>
+                <div class="setting-sub">松开语音键后等待尾音播完再释放输入法热键（已启用 40ms 主动刷新，推荐 250~400 ms）</div>
               </div>
-              <input id="timeoutSlider" type="range" min="800" max="2000" step="50" value="1100" style="width:200px;" oninput="document.getElementById('timeoutLabel').textContent=this.value+' ms'" onchange="saveCfg({ voice_stop_timeout_ms: Number(this.value) })" />
+              <input id="timeoutSlider" type="range" min="180" max="1500" step="20" value="300" style="width:200px;" oninput="document.getElementById('timeoutLabel').textContent=this.value+' ms'" onchange="saveCfg({ voice_stop_timeout_ms: Number(this.value) })" />
             </div>
           </div>
         </section>
@@ -451,7 +463,7 @@
             </div>
             <div class="step-row">
               <div class="step-num done">3</div>
-              <div class="step-desc"><strong>安装免费虚拟声卡 VB-Cable</strong>：安装后在微信/豆包/搜狗输入法或 Windows 录音设备中，把麦克风设为 <strong>CABLE Output</strong>（注意别把默认扬声器切走）。</div>
+              <div class="step-desc"><strong>安装免费虚拟声卡 VB-Cable</strong>：安装后将默认输入设备设为 <strong>CABLE Output</strong>，并在「系统 → 声音 → CABLE Output 属性 → 格式」里把格式改为 <strong>1 通道，16 位，48000 Hz</strong>（避免 VB-Cable 默认 16 通道 192kHz 导致微信输入法无声/音量过低）。</div>
             </div>
             <div class="step-row">
               <div class="step-num done">4</div>
@@ -714,6 +726,7 @@
           onGainInput(s.config.gain_db);
           document.getElementById("timeoutSlider").value = s.config.voice_stop_timeout_ms;
           document.getElementById("timeoutLabel").textContent = s.config.voice_stop_timeout_ms + " ms";
+          document.getElementById("imeModeOverride").value = s.config.ime_mode_override || "auto";
           renderImeGrid(s.ime_presets, s.config);
           renderKeyTable(s.dangbei_keys, s.config.key_bindings);
         } else if (window._lastPreset !== s.config.ime_preset) {
