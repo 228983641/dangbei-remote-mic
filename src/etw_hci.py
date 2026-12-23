@@ -295,6 +295,7 @@ class BthEtwSniffer:
             return
         self._stop_ev.clear()
         self.stop_existing_session()
+        time.sleep(0.15)
 
         buf, _ = _alloc_props(self.session_name)
         rc = advapi32.StartTraceW(ctypes.byref(self._session_handle), self.session_name, buf)

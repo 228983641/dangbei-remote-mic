@@ -5,7 +5,10 @@ Renders a native Windows WebView2 desktop window (no browser tab!) with system t
 
 import argparse
 import os
+import subprocess
+import sys
 import threading
+import time
 
 import pystray
 import webview
@@ -15,6 +18,31 @@ from src.bridge import DangbeiMicBridge
 from src.config import APP_VERSION
 from src.server import create_server
 from src.setup_helper import is_admin
+
+CREATE_NO_WINDOW = 0x08000000
+
+
+def _take_over_existing_instances():
+    """Automatically close any older running DangbeiRemoteMic*.exe so users never have to manually exit tray."""
+    if not getattr(sys, "frozen", False):
+        return
+    my_pid = os.getpid()
+    parent_pid = os.getppid()
+    try:
+        ps = (
+            f"Get-Process | Where-Object {{ $_.ProcessName -like 'DangbeiRemoteMic*' "
+            f"-and $_.Id -ne {my_pid} -and $_.Id -ne {parent_pid} }} | "
+            f"Stop-Process -Force -ErrorAction SilentlyContinue"
+        )
+        subprocess.run(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
+            capture_output=True,
+            timeout=5,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        time.sleep(0.35)
+    except Exception:
+        pass
 
 
 def _create_tray_icon_image(active: bool = True) -> Image.Image:
@@ -34,6 +62,8 @@ def main():
     parser.add_argument("--minimized", action="store_true", help="Start hidden in system tray")
     parser.add_argument("--headless", action="store_true", help="Run HTTP API server only (no GUI)")
     args = parser.parse_args()
+
+    _take_over_existing_instances()
 
     bridge = DangbeiMicBridge()
     port = int(bridge.config.get("port", 18765))
