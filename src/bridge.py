@@ -103,6 +103,7 @@ class DangbeiMicBridge:
             save_config(self.config)
             self.decoder.set_gain_db(float(self.config.get("gain_db", 8.0)))
             self.f5_hook.enabled = bool(self.config.get("swallow_f5", True))
+            self.f5_hook.swallow_browser_keys = bool(self.config.get("ai_key_mapping_enabled", True))
             self._apply_ime_config()
             if "output_device" in patch:
                 self.sink.device_name = self.config.get("output_device", "")

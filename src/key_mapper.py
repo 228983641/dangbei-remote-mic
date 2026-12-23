@@ -23,6 +23,8 @@ WM_KEYUP = 0x0101
 WM_SYSKEYDOWN = 0x0104
 WM_SYSKEYUP = 0x0105
 VK_F5 = 0x74
+VK_BROWSER_BACK = 0xA6
+VK_BROWSER_HOME = 0xAC
 LLKHF_INJECTED = 0x10
 
 HWND_BROADCAST = 0xFFFF
@@ -167,6 +169,10 @@ def execute_action(action_id: str, on_switch_ime: Optional[Callable[[], None]] =
     elif action_id == "pgdn":
         tap_hotkey("pgdn")
     elif action_id == "task_view":
+        # Ctrl+Alt+Tab opens Windows persistent App Switcher with focus already on the window grid
+        # so Left/Right/Up/Down immediately select windows and OK switches right in!
+        tap_hotkey("lctrl+lalt+tab")
+    elif action_id == "win_task_view":
         tap_hotkey("lwin+tab")
     elif action_id == "screen_toggle":
         _toggle_screen_power()
@@ -206,6 +212,7 @@ class F5SwallowHook:
         on_f5_up: Optional[Callable[[], None]] = None,
     ):
         self.enabled = True
+        self.swallow_browser_keys = True
         self.on_f5_down = on_f5_down
         self.on_f5_up = on_f5_up
         self._f5_held = False
@@ -230,19 +237,22 @@ class F5SwallowHook:
         def _proc(nCode, wParam, lParam):
             if nCode >= 0:
                 kb = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
-                if kb.vkCode == VK_F5 and not (kb.flags & LLKHF_INJECTED):
-                    if wParam in (WM_KEYDOWN, WM_SYSKEYDOWN):
-                        if not self._f5_held:
-                            self._f5_held = True
-                            if self.on_f5_down:
-                                threading.Thread(target=self.on_f5_down, daemon=True).start()
-                    elif wParam in (WM_KEYUP, WM_SYSKEYUP):
-                        if self._f5_held:
-                            self._f5_held = False
-                            if self.on_f5_up:
-                                threading.Thread(target=self.on_f5_up, daemon=True).start()
-                    if self.enabled:
-                        return 1  # swallow F5
+                if not (kb.flags & LLKHF_INJECTED):
+                    if kb.vkCode == VK_F5:
+                        if wParam in (WM_KEYDOWN, WM_SYSKEYDOWN):
+                            if not self._f5_held:
+                                self._f5_held = True
+                                if self.on_f5_down:
+                                    threading.Thread(target=self.on_f5_down, daemon=True).start()
+                        elif wParam in (WM_KEYUP, WM_SYSKEYUP):
+                            if self._f5_held:
+                                self._f5_held = False
+                                if self.on_f5_up:
+                                    threading.Thread(target=self.on_f5_up, daemon=True).start()
+                        if self.enabled:
+                            return 1  # swallow F5
+                    elif self.swallow_browser_keys and kb.vkCode in (VK_BROWSER_HOME, VK_BROWSER_BACK):
+                        return 1  # prevent Dangbei Home/Back from opening new browser tabs!
             return user32.CallNextHookEx(self._hook, nCode, wParam, lParam)
 
         self._cb_ref = _proc
