@@ -171,6 +171,32 @@ EVENT_RECORD_CALLBACK = ctypes.WINFUNCTYPE(None, ctypes.POINTER(EVENT_RECORD))
 BUFFER_CALLBACK = ctypes.WINFUNCTYPE(wt.ULONG, ctypes.c_void_p)
 
 
+class EVENT_TRACE_HEADER(ctypes.Structure):
+    _fields_ = [
+        ("Size", wt.USHORT),
+        ("FieldTypeFlags", wt.USHORT),
+        ("Version", wt.ULONG),
+        ("ThreadId", wt.ULONG),
+        ("ProcessId", wt.ULONG),
+        ("TimeStamp", ctypes.c_int64),
+        ("Guid", GUID),
+        ("KernelTime", wt.ULONG),
+        ("UserTime", wt.ULONG),
+    ]
+
+
+class EVENT_TRACE(ctypes.Structure):
+    _fields_ = [
+        ("Header", EVENT_TRACE_HEADER),
+        ("InstanceId", wt.ULONG),
+        ("ParentInstanceId", wt.ULONG),
+        ("ParentGuid", GUID),
+        ("MofData", ctypes.c_void_p),
+        ("MofLength", wt.ULONG),
+        ("ClientContext", wt.ULONG),
+    ]
+
+
 class EVENT_TRACE_LOGFILEW(ctypes.Structure):
     _fields_ = [
         ("LogFileName", wt.LPWSTR),
@@ -178,7 +204,7 @@ class EVENT_TRACE_LOGFILEW(ctypes.Structure):
         ("CurrentTime", ctypes.c_int64),
         ("BuffersRead", wt.ULONG),
         ("ProcessTraceMode", wt.ULONG),
-        ("CurrentEvent", ctypes.c_byte * 112),  # EVENT_TRACE placeholder
+        ("CurrentEvent", EVENT_TRACE),
         ("LogfileHeader", TRACE_LOGFILE_HEADER),
         ("BufferCallback", BUFFER_CALLBACK),
         ("BufferSize", wt.ULONG),
