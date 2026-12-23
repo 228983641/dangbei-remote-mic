@@ -23,7 +23,7 @@ from src.key_mapper import (
     F5SwallowHook,
     execute_action,
 )
-from src.setup_helper import run_diagnostics
+from src.setup_helper import run_diagnostics, set_browser_home_disabled
 
 TEST_WAV_PATH = PROJECT_ROOT / "last_test.wav"
 BUTTON_NAME_MAP = {b["id"]: b["name"] for b in REMOTE_BUTTONS}
@@ -108,6 +108,8 @@ class DangbeiMicBridge:
             self.decoder.set_gain_db(float(self.config.get("gain_db", 8.0)))
             self.f5_hook.enabled = bool(self.config.get("swallow_f5", True))
             self.f5_hook.swallow_browser_keys = bool(self.config.get("ai_key_mapping_enabled", True))
+            if self.f5_hook.swallow_browser_keys:
+                set_browser_home_disabled(True)
             self._apply_ime_config()
             if "output_device" in patch:
                 self.sink.device_name = self.config.get("output_device", "")
@@ -185,6 +187,9 @@ class DangbeiMicBridge:
                 return {"ok": False, "error": str(e)}
 
             self.f5_hook.enabled = bool(self.config.get("swallow_f5", True))
+            self.f5_hook.swallow_browser_keys = bool(self.config.get("ai_key_mapping_enabled", True))
+            if self.f5_hook.swallow_browser_keys:
+                set_browser_home_disabled(True)
             self.f5_hook.start()
 
             self._running = True
@@ -273,7 +278,7 @@ class DangbeiMicBridge:
                                 self._click_timers.pop(bid, None)
                             if aid and aid != "none":
                                 execute_action(aid, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast)
-                        t = threading.Timer(0.32, _fire_single)
+                        t = threading.Timer(0.26, _fire_single)
                         t.daemon = True
                         self._click_timers[btn_id] = t
                         t.start()

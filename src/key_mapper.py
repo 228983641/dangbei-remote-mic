@@ -292,12 +292,13 @@ def execute_action(
     elif action_id == "qq_screenshot":
         tap_hotkey("lctrl+lalt+a")
     elif action_id == "wetype_phrases":
+        # Give WeType's Flutter V-command popup ~150ms to open before pressing '3'
         tap_hotkey("v")
-        time.sleep(0.05)
+        time.sleep(0.15)
         tap_hotkey("3")
     elif action_id == "wetype_clipboard":
         tap_hotkey("v")
-        time.sleep(0.05)
+        time.sleep(0.15)
         tap_hotkey("2")
     elif action_id == "win_clipboard":
         tap_hotkey("lwin+v")

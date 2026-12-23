@@ -173,6 +173,23 @@ def create_desktop_shortcut() -> bool:
         return False
 
 
+def set_browser_home_disabled(disabled: bool = True) -> bool:
+    """Suppress Windows Explorer AppKey\\7 (AC Home) so Dangbei Home key never opens random browser tabs."""
+    key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\AppKey\7"
+    try:
+        if disabled:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as k:
+                winreg.SetValueEx(k, "ShellExecute", 0, winreg.REG_SZ, "")
+        else:
+            try:
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key_path)
+            except FileNotFoundError:
+                pass
+        return True
+    except Exception:
+        return False
+
+
 def open_bluetooth_settings():
     os.startfile("ms-settings:bluetooth")
 
