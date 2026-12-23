@@ -138,17 +138,17 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
                 ("kbd:0x51", "scroll_down"),
                 ("cc:0x0224", "esc"),
                 ("cc:0x0040", "paste"),
-                ("kbd:0x4a", "undo"),
+                ("kbd:0x3f", "undo"),
             ]:
                 executed.clear()
                 b._handle_remote_code(code)
                 time.sleep(0.05)
                 self.assertEqual(executed, [expected], f"Code {code} expected {expected}, got {executed}")
 
-            # 2. Side Red cycles IME preset
+            # 2. Side Red cycles IME preset (calibrated real code kbd:0x40)
             b.config["ime_preset"] = "wetype"
             executed.clear()
-            b._handle_remote_code("kbd:0x65")
+            b._handle_remote_code("kbd:0x40")
             time.sleep(0.05)
             self.assertEqual(b.config["ime_preset"], "doubao")
 
@@ -257,7 +257,7 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
             execute_action("custom:lctrl+shift+p")
 
         # Verify every single category fired cleanly
-        for expected_hk in ["enter", "lalt+tab", "lalt+lshift+tab", "pgup", "pgdn", "lctrl+lalt+tab", "lwin+tab", "esc", "lctrl+z", "lctrl+n", "lwin+lshift+s", "lctrl+c", "lctrl+v", "lwin+d", "lctrl+a", "backspace", "lctrl+shift+p"]:
+        for expected_hk in ["enter", "lalt+tab", "lalt+lshift+tab", "pgup", "pgdn", "lwin+tab", "tab", "esc", "lctrl+z", "lctrl+n", "lwin+lshift+s", "lctrl+c", "lctrl+v", "lwin+d", "lctrl+a", "backspace", "lctrl+shift+p"]:
             self.assertIn(expected_hk, sent_hotkeys, f"Missing expected hotkey dispatch: {expected_hk}")
         self.assertEqual(sent_wheels, [120, -120])
         self.assertEqual(len(toggled_screen), 1)
@@ -284,29 +284,29 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
             b.config["button_double_actions"] = {"side_red": "qq_screenshot", "side_white": "win_clipboard"}
 
             # Side Red single-click -> undo (after 320ms window)
-            b._handle_remote_code("kbd:0x65")
+            b._handle_remote_code("kbd:0x40")
             time.sleep(0.42)
             self.assertEqual(executed, ["undo"])
 
             # Side Red double-click -> qq_screenshot (cancels single-click!)
             executed.clear()
-            b._handle_remote_code("kbd:0x65")
+            b._handle_remote_code("kbd:0x40")
             time.sleep(0.08)
-            b._handle_remote_code("kbd:0x65")
+            b._handle_remote_code("kbd:0x40")
             time.sleep(0.42)
             self.assertEqual(executed, ["qq_screenshot"])
 
             # Side White single-click -> wetype_phrases
             executed.clear()
-            b._handle_remote_code("kbd:0x4a")
+            b._handle_remote_code("kbd:0x3f")
             time.sleep(0.42)
             self.assertEqual(executed, ["wetype_phrases"])
 
             # Side White double-click -> win_clipboard
             executed.clear()
-            b._handle_remote_code("kbd:0x4a")
+            b._handle_remote_code("kbd:0x3f")
             time.sleep(0.08)
-            b._handle_remote_code("kbd:0x4a")
+            b._handle_remote_code("kbd:0x3f")
             time.sleep(0.42)
             self.assertEqual(executed, ["win_clipboard"])
 

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from typing import Dict
 
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.4.2"
 
 if getattr(sys, "frozen", False):
     RESOURCE_ROOT = Path(sys._MEIPASS)
@@ -34,8 +34,8 @@ DEFAULT_CONFIG: Dict = {
     "ai_key_mapping_enabled": True,
     "button_actions": {
         "power": "screen_toggle",
-        "up": "scroll_up",
-        "down": "scroll_down",
+        "up": "pgup",
+        "down": "pgdn",
         "left": "smart_app_switch",
         "right": "smart_app_switch",
         "ok": "send",
@@ -64,8 +64,8 @@ DEFAULT_CONFIG: Dict = {
         "menu": "cc:0x0040",
         "vol_up": "cc:0x00e9",
         "vol_down": "cc:0x00ea",
-        "side_red": "kbd:0x65",
-        "side_white": "kbd:0x4a",
+        "side_red": "kbd:0x40",
+        "side_white": "kbd:0x3f",
     },
     "port": 18765,
 }

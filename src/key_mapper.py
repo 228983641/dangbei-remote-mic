@@ -23,6 +23,8 @@ WM_KEYUP = 0x0101
 WM_SYSKEYDOWN = 0x0104
 WM_SYSKEYUP = 0x0105
 VK_F5 = 0x74
+VK_F6 = 0x75
+VK_F7 = 0x76
 VK_BROWSER_BACK = 0xA6
 VK_BROWSER_HOME = 0xAC
 LLKHF_INJECTED = 0x10
@@ -64,18 +66,18 @@ user32.PostThreadMessageW.restype = wt.BOOL
 REMOTE_BUTTONS: List[Dict] = [
     {"id": "power",      "name": "电源键 (多数仅红外)", "default_code": "cc:0x0030",  "default_action": "screen_toggle", "desc": "注：多数当贝遥控器电源键为纯红外(不发蓝牙包)；如需息屏/开屏建议绑到侧边红/白键或菜单键"},
     {"id": "voice",      "name": "语音键",     "default_code": "kbd:0x3e",   "default_action": "voice_ptt",     "desc": "内置语音麦克风主按键（按住说话、松手上屏）", "locked": True},
-    {"id": "up",         "name": "方向上",     "default_code": "kbd:0x52",   "default_action": "scroll_up",     "desc": "圆环上键：默认对话向上滚动"},
-    {"id": "down",       "name": "方向下",     "default_code": "kbd:0x51",   "default_action": "scroll_down",   "desc": "圆环下键：默认对话向下滚动"},
+    {"id": "up",         "name": "方向上",     "default_code": "kbd:0x52",   "default_action": "pgup",          "desc": "圆环上键：默认对话向上翻页 (不受鼠标位置影响)"},
+    {"id": "down",       "name": "方向下",     "default_code": "kbd:0x51",   "default_action": "pgdn",          "desc": "圆环下键：默认对话向下翻页 (不受鼠标位置影响)"},
     {"id": "left",       "name": "方向左",     "default_code": "kbd:0x50",   "default_action": "smart_app_switch", "desc": "圆环左键：未开任务台时自动呼出任务台，呼出后直接左移选窗口"},
     {"id": "right",      "name": "方向右",     "default_code": "kbd:0x4f",   "default_action": "smart_app_switch", "desc": "圆环右键：未开任务台时自动呼出任务台，呼出后直接右移选窗口"},
     {"id": "ok",         "name": "OK 确认键",  "default_code": "kbd:0x28",   "default_action": "send",          "desc": "圆环中心键：默认发送消息 (Enter)"},
     {"id": "back",       "name": "返回键",     "default_code": "cc:0x0224",  "default_action": "esc",           "desc": "方向环下方弧形键：默认返回/取消 (Esc)"},
-    {"id": "home",       "name": "主页键",     "default_code": "cc:0x0223",  "default_action": "task_view",     "desc": "左下房子键：默认打开 Windows 任务台 (Win+Tab)"},
+    {"id": "home",       "name": "主页键",     "default_code": "cc:0x0223",  "default_action": "task_view",     "desc": "左下房子键：打开 Windows 任务视图 (Win+Tab)；注：部分浏览器会原生响应主页键，也可用左右键直接呼出任务台"},
     {"id": "menu",       "name": "菜单键 ☰",   "default_code": "cc:0x0040",  "default_action": "paste",         "desc": "右下三横菜单键：默认粘贴 (Ctrl+V)"},
     {"id": "vol_up",     "name": "音量 +",     "default_code": "cc:0x00e9",  "default_action": "none",          "desc": "音量加键：默认保持系统音量调节"},
     {"id": "vol_down",   "name": "音量 -",     "default_code": "cc:0x00ea",  "default_action": "none",          "desc": "音量减键：默认保持系统音量调节"},
-    {"id": "side_red",   "name": "侧边红键",   "default_code": "kbd:0x65",   "default_action": "undo",                "default_double": "qq_screenshot",  "desc": "右侧上方红色键：默认 单击=撤销重说 / 双击=QQ截图 (Ctrl+Alt+A)"},
-    {"id": "side_white", "name": "侧边白键",   "default_code": "kbd:0x4a",   "default_action": "wetype_phrases",      "default_double": "win_clipboard",  "desc": "右侧下方白色键：默认 单击=微信输入法常用词 (V3) / 双击=剪贴板 (Win+V)"},
+    {"id": "side_red",   "name": "侧边红键",   "default_code": "kbd:0x40",   "default_action": "undo",                "default_double": "qq_screenshot",  "desc": "右侧上方红色键 (F7 已自动拦截防误触)：默认 单击=撤销重说 / 双击=QQ截图 (Ctrl+Alt+A)"},
+    {"id": "side_white", "name": "侧边白键",   "default_code": "kbd:0x3f",   "default_action": "wetype_phrases",      "default_double": "win_clipboard",  "desc": "右侧下方白色键 (F6 已自动拦截防误触)：默认 单击=微信输入法常用词 (V3) / 双击=剪贴板 (Win+V)"},
 ]
 
 # Legacy alias for compatibility
@@ -119,8 +121,8 @@ ACTION_CATALOG: List[Dict] = [
 
 AI_CODING_PRESET_BINDINGS: Dict[str, str] = {
     "power": "screen_toggle",
-    "up": "scroll_up",
-    "down": "scroll_down",
+    "up": "pgup",
+    "down": "pgdn",
     "left": "smart_app_switch",
     "right": "smart_app_switch",
     "ok": "send",
@@ -205,9 +207,11 @@ def execute_action(
     elif action_id == "pgdn":
         tap_hotkey("pgdn")
     elif action_id == "task_view":
-        # Ctrl+Alt+Tab opens Windows persistent App Switcher with focus already on the window grid
-        # so Left/Right/Up/Down immediately select windows and OK switches right in!
-        tap_hotkey("lctrl+lalt+tab")
+        # Windows 11 allows synthetic Win+Tab (unlike Alt+Tab/Ctrl+Alt+Tab which require UIAccess).
+        # Sending Tab right after Win+Tab focuses the first window card so Left/Right work immediately!
+        tap_hotkey("lwin+tab")
+        time.sleep(0.22)
+        tap_hotkey("tab")
     elif action_id == "win_task_view":
         tap_hotkey("lwin+tab")
     elif action_id == "screen_toggle":
@@ -314,8 +318,8 @@ class F5SwallowHook:
                                     threading.Thread(target=self.on_f5_up, daemon=True).start()
                         if self.enabled:
                             return 1  # swallow F5
-                    elif self.swallow_browser_keys and kb.vkCode in (VK_BROWSER_HOME, VK_BROWSER_BACK):
-                        return 1  # prevent Dangbei Home/Back from opening new browser tabs!
+                    elif self.swallow_browser_keys and kb.vkCode in (VK_BROWSER_HOME, VK_BROWSER_BACK, VK_F6, VK_F7):
+                        return 1  # swallow Home/Back + F6/F7 (Dangbei side buttons) to prevent browser side-effects
             return user32.CallNextHookEx(self._hook, nCode, wParam, lParam)
 
         self._cb_ref = _proc
