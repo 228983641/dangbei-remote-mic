@@ -1,17 +1,18 @@
 """
-Dangbei Remote Mic (当贝无线麦) — Windows Entry Point.
-Starts the local Web dashboard, auto-starts the real-time ETW voice bridge (when elevated),
-and runs a lightweight Windows system tray icon.
+Dangbei Remote Mic (当贝无线麦) — Native Windows Desktop App Entry Point.
+Renders a native Windows WebView2 desktop window (no browser tab!) with system tray support.
 """
 
 import argparse
+import os
 import threading
-import webbrowser
 
 import pystray
+import webview
 from PIL import Image, ImageDraw
 
 from src.bridge import DangbeiMicBridge
+from src.config import APP_VERSION
 from src.server import create_server
 from src.setup_helper import is_admin
 
@@ -19,9 +20,8 @@ from src.setup_helper import is_admin
 def _create_tray_icon_image(active: bool = True) -> Image.Image:
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    bg = (37, 99, 235, 255) if active else (100, 116, 139, 255)
+    bg = (26, 115, 232, 255) if active else (100, 116, 139, 255)
     draw.ellipse((4, 4, 60, 60), fill=bg)
-    # Minimal white microphone glyph
     draw.rounded_rectangle((24, 14, 40, 36), radius=8, fill=(255, 255, 255, 255))
     draw.arc((18, 22, 46, 44), start=0, end=180, fill=(255, 255, 255, 255), width=3)
     draw.line((32, 44, 32, 51), fill=(255, 255, 255, 255), width=3)
@@ -31,8 +31,8 @@ def _create_tray_icon_image(active: bool = True) -> Image.Image:
 
 def main():
     parser = argparse.ArgumentParser(description="Dangbei Remote Mic for Windows")
-    parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser UI")
-    parser.add_argument("--no-tray", action="store_true", help="Run in headless console mode")
+    parser.add_argument("--minimized", action="store_true", help="Start hidden in system tray")
+    parser.add_argument("--headless", action="store_true", help="Run HTTP API server only (no GUI)")
     args = parser.parse_args()
 
     bridge = DangbeiMicBridge()
@@ -42,16 +42,11 @@ def main():
     server = create_server(bridge, "127.0.0.1", port)
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
-    print(f"Dangbei Remote Mic UI: {url}")
 
     if bridge.config.get("auto_start_service", True) and is_admin():
-        res = bridge.start()
-        print("Auto-start bridge:", res)
+        bridge.start()
 
-    if not args.no_browser:
-        webbrowser.open(url)
-
-    if args.no_tray:
+    if args.headless:
         try:
             server_thread.join()
         except KeyboardInterrupt:
@@ -61,33 +56,73 @@ def main():
             server.shutdown()
         return
 
-    def on_open(_icon, _item):
-        webbrowser.open(url)
+    quitting = {"flag": False}
+    window_ref = {"win": None}
+    tray_ref = {"icon": None}
 
-    def on_start(_icon, _item):
-        bridge.start()
-
-    def on_stop(_icon, _item):
-        bridge.stop()
-
-    def on_quit(icon, _item):
+    def do_quit():
+        quitting["flag"] = True
         bridge.stop()
         server.shutdown()
-        icon.stop()
+        if tray_ref["icon"]:
+            try:
+                tray_ref["icon"].stop()
+            except Exception:
+                pass
+        if window_ref["win"]:
+            try:
+                window_ref["win"].destroy()
+            except Exception:
+                pass
+        os._exit(0)
 
-    icon = pystray.Icon(
-        "DangbeiRemoteMic",
-        _create_tray_icon_image(True),
-        "当贝无线麦 (Dangbei Remote Mic)",
-        menu=pystray.Menu(
-            pystray.MenuItem("打开控制面板", on_open, default=True),
-            pystray.MenuItem("启动语音桥接", on_start),
-            pystray.MenuItem("停止语音桥接", on_stop),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("退出", on_quit),
-        ),
+    def show_window(_icon=None, _item=None):
+        if window_ref["win"]:
+            try:
+                window_ref["win"].show()
+                window_ref["win"].restore()
+            except Exception:
+                pass
+
+    def run_tray():
+        icon = pystray.Icon(
+            "DangbeiRemoteMic",
+            _create_tray_icon_image(True),
+            f"当贝无线麦 {APP_VERSION}",
+            menu=pystray.Menu(
+                pystray.MenuItem("打开主窗口", show_window, default=True),
+                pystray.MenuItem("启动语音桥接", lambda *_: bridge.start()),
+                pystray.MenuItem("停止语音桥接", lambda *_: bridge.stop()),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem("完全退出", lambda *_: do_quit()),
+            ),
+        )
+        tray_ref["icon"] = icon
+        icon.run()
+
+    threading.Thread(target=run_tray, daemon=True).start()
+
+    win = webview.create_window(
+        title=f"当贝无线麦 {APP_VERSION}",
+        url=url,
+        width=920,
+        height=690,
+        min_size=(800, 560),
+        hidden=args.minimized,
     )
-    icon.run()
+    window_ref["win"] = win
+
+    def on_closing():
+        if quitting["flag"]:
+            return True
+        if bridge.config.get("hide_to_tray_on_close", True):
+            win.hide()
+            return False  # cancel close, stay in tray
+        do_quit()
+        return True
+
+    win.events.closing += on_closing
+    webview.start(gui="edgechromium")
 
 
 if __name__ == "__main__":

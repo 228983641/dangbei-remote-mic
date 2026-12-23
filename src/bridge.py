@@ -1,24 +1,24 @@
 """
 Main bridge orchestrator connecting:
-  BthEtwSniffer -> StreamingHbgDecoder -> VirtualMicSink + HotkeyController + TestRecorder
+  BthEtwSniffer -> StreamingHbgDecoder -> VirtualMicSink + HotkeyController + F5SwallowHook + TestRecorder
 """
 
 import threading
 import time
 import wave
-from pathlib import Path
 from typing import Dict, Optional
 
-import numpy as np
-
 from src.audio_sink import VirtualMicSink
-from src.config import PROJECT_ROOT, load_config, save_config
+from src.config import APP_VERSION, PROJECT_ROOT, load_config, save_config
 from src.etw_hci import BthEtwSniffer
 from src.hbg_decoder import StreamingHbgDecoder
 from src.ime_profiles import IME_PRESETS, HotkeyController, tap_hotkey
+from src.key_mapper import AI_CODING_PRESET_BINDINGS, DANGBEI_KEYS, F5SwallowHook
 from src.setup_helper import run_diagnostics
 
 TEST_WAV_PATH = PROJECT_ROOT / "last_test.wav"
+KEY_NAME_MAP = {k["code"]: k["name"] for k in DANGBEI_KEYS}
+KEY_NAME_MAP["0x3e"] = "语音键 (F5)"
 
 
 class DangbeiMicBridge:
@@ -27,6 +27,8 @@ class DangbeiMicBridge:
         self.decoder = StreamingHbgDecoder(gain_db=float(self.config.get("gain_db", 8.0)))
         self.sink = VirtualMicSink(device_name=self.config.get("output_device", ""))
         self.hotkeys = HotkeyController()
+        self.f5_hook = F5SwallowHook()
+        self.f5_hook.enabled = bool(self.config.get("swallow_f5", True))
         self._apply_ime_config()
 
         self.sniffer: Optional[BthEtwSniffer] = None
@@ -37,6 +39,11 @@ class DangbeiMicBridge:
         self._level = 0.0
         self._error = ""
         self._truncated_warning = False
+
+        # Last received key info for UI feedback
+        self._last_key_code = ""
+        self._last_key_name = ""
+        self._last_key_at = 0.0
 
         # Test recording state
         self._test_mode = False
@@ -62,12 +69,19 @@ class DangbeiMicBridge:
             self.config.update(patch)
             save_config(self.config)
             self.decoder.set_gain_db(float(self.config.get("gain_db", 8.0)))
+            self.f5_hook.enabled = bool(self.config.get("swallow_f5", True))
             self._apply_ime_config()
             if "output_device" in patch:
                 self.sink.device_name = self.config.get("output_device", "")
                 if self._running:
                     self.sink.start()
             return dict(self.config)
+
+    def apply_ai_key_preset(self) -> Dict:
+        return self.update_config({
+            "ai_key_mapping_enabled": True,
+            "key_bindings": dict(AI_CODING_PRESET_BINDINGS),
+        })
 
     def start(self) -> Dict:
         with self._lock:
@@ -91,6 +105,9 @@ class DangbeiMicBridge:
                 self._error = str(e)
                 return {"ok": False, "error": str(e)}
 
+            self.f5_hook.enabled = bool(self.config.get("swallow_f5", True))
+            self.f5_hook.start()
+
             self._running = True
             self._watchdog_stop.clear()
             self._watchdog_thread = threading.Thread(target=self._watchdog_loop, daemon=True)
@@ -102,6 +119,7 @@ class DangbeiMicBridge:
             self._watchdog_stop.set()
             if self._voice_active:
                 self._end_voice_session()
+            self.f5_hook.stop()
             if self.sniffer:
                 self.sniffer.stop()
                 self.sniffer = None
@@ -123,15 +141,17 @@ class DangbeiMicBridge:
         self._truncated_warning = True
 
     def _on_key_report(self, report8: bytes):
-        # report8[2] is the HID keyboard usage code (0x3E = F5 voice key)
         if len(report8) < 3:
             return
         code = report8[2]
-        if code == 0x00 and self._voice_active:
-            # Key released: short grace period handled by watchdog
+        if code == 0x00:
             return
-        if self.config.get("ai_key_mapping_enabled") and code not in (0x00, 0x3E):
-            key_hex = f"0x{code:02x}"
+        key_hex = f"0x{code:02x}"
+        self._last_key_code = key_hex
+        self._last_key_name = KEY_NAME_MAP.get(key_hex, f"按键 {key_hex}")
+        self._last_key_at = time.time()
+
+        if self.config.get("ai_key_mapping_enabled") and code != 0x3E:
             mapped = self.config.get("key_bindings", {}).get(key_hex)
             if mapped:
                 threading.Thread(target=tap_hotkey, args=(mapped,), daemon=True).start()
@@ -175,10 +195,11 @@ class DangbeiMicBridge:
                     self._end_voice_session()
             time.sleep(0.03)
 
-    def get_status(self) -> Dict:
-        diag = run_diagnostics()
+    def get_status(self, force_diag: bool = False) -> Dict:
+        diag = run_diagnostics(force=force_diag)
         stats = self.sniffer.stats if self.sniffer else {"voice_frames": 0, "truncated_frames": 0, "key_reports": 0}
         return {
+            "app_version": APP_VERSION,
             "running": self._running,
             "voice_active": self._voice_active,
             "test_mode": self._test_mode,
@@ -187,8 +208,14 @@ class DangbeiMicBridge:
             "error": self._error,
             "truncated_warning": self._truncated_warning,
             "active_sink": self.sink.active_device_info,
+            "last_key": {
+                "code": self._last_key_code,
+                "name": self._last_key_name,
+                "at": self._last_key_at,
+            },
             "stats": stats,
             "diagnostics": diag,
             "config": self.config,
             "ime_presets": list(IME_PRESETS.values()),
+            "dangbei_keys": DANGBEI_KEYS,
         }

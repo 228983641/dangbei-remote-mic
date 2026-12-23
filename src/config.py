@@ -3,8 +3,8 @@ import sys
 from pathlib import Path
 from typing import Dict
 
-# When frozen by PyInstaller (--onefile), bundled assets live in sys._MEIPASS,
-# while user-writable config/test files live next to the executable.
+APP_VERSION = "1.1.0"
+
 if getattr(sys, "frozen", False):
     RESOURCE_ROOT = Path(sys._MEIPASS)
     APP_DIR = Path(sys.executable).resolve().parent
@@ -22,11 +22,19 @@ DEFAULT_CONFIG: Dict = {
     "gain_db": 8.0,
     "output_device": "",
     "auto_start_service": True,
+    "hide_to_tray_on_close": True,
+    "swallow_f5": True,
     "voice_stop_timeout_ms": 280,
     "ai_key_mapping_enabled": False,
     "key_bindings": {
-        "0x28": "enter",   # OK / Enter
-        "0x29": "esc",     # Back / Esc
+        "0x52": "",
+        "0x51": "",
+        "0x50": "",
+        "0x4f": "",
+        "0x28": "enter",
+        "0x29": "esc",
+        "0x4a": "",
+        "0x65": "",
     },
     "port": 18765,
 }

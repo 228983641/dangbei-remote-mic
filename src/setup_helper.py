@@ -1,14 +1,18 @@
 """
-Environment & prerequisite diagnostics for Dangbei Remote Mic on Windows:
-1. Administrator privilege check (required for real-time BthPort ETW)
+Environment & prerequisite diagnostics + Windows system helpers for Dangbei Remote Mic:
+1. Administrator privilege check
 2. EtwLogSensitiveData registry check + one-click enable/restore
 3. VB-Cable virtual audio device check
-4. Dangbei BLE remote paired/connected check (silently cached, zero flashing console windows)
+4. Dangbei BLE remote paired/connected check (cached, zero flashing console windows)
+5. Run-at-login via elevated Windows Scheduled Task (zero UAC popup on boot)
+6. Quick launchers for Windows Bluetooth Settings & Sound Settings
 """
 
 import ctypes
 import json
+import os
 import subprocess
+import sys
 import time
 import winreg
 from typing import Dict, Optional
@@ -16,6 +20,7 @@ from typing import Dict, Optional
 from src.audio_sink import find_vbcable_device
 
 BTHPORT_REG_PATH = r"SYSTEM\CurrentControlSet\Services\BthPort\Parameters"
+STARTUP_TASK_NAME = "DangbeiRemoteMicAutoStart"
 CREATE_NO_WINDOW = 0x08000000
 
 _diag_cache: Optional[Dict] = None
@@ -54,6 +59,67 @@ def set_etw_sensitive_flag(enabled: bool) -> bool:
         return True
     except Exception:
         return False
+
+
+def get_startup_enabled() -> bool:
+    try:
+        r = subprocess.run(
+            ["schtasks", "/Query", "/TN", STARTUP_TASK_NAME],
+            capture_output=True,
+            text=True,
+            encoding="gbk",
+            errors="ignore",
+            timeout=4,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def set_startup_enabled(enabled: bool) -> bool:
+    global _diag_cache_ts
+    try:
+        if enabled:
+            if getattr(sys, "frozen", False):
+                tr = f'"{sys.executable}" --minimized'
+            else:
+                tr = f'"{sys.executable}" "{os.path.abspath("main.py")}" --minimized'
+            r = subprocess.run(
+                [
+                    "schtasks", "/Create", "/F",
+                    "/TN", STARTUP_TASK_NAME,
+                    "/SC", "ONLOGON",
+                    "/RL", "HIGHEST",
+                    "/TR", tr,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=6,
+                creationflags=CREATE_NO_WINDOW,
+            )
+            ok = r.returncode == 0
+        else:
+            r = subprocess.run(
+                ["schtasks", "/Delete", "/F", "/TN", STARTUP_TASK_NAME],
+                capture_output=True,
+                text=True,
+                timeout=6,
+                creationflags=CREATE_NO_WINDOW,
+            )
+            ok = (r.returncode == 0) or ("not find" in (r.stderr or "").lower())
+        _diag_cache_ts = 0.0
+        return ok
+    except Exception:
+        return False
+
+
+def open_bluetooth_settings():
+    os.startfile("ms-settings:bluetooth")
+
+
+def open_sound_settings():
+    os.startfile("ms-settings:sound")
 
 
 def check_dangbei_paired() -> Dict:
@@ -97,6 +163,7 @@ def run_diagnostics(force: bool = False) -> Dict:
         "vbcable_ready": vbc is not None,
         "vbcable_name": vbc["name"] if vbc else "",
         "remote": remote,
+        "startup_enabled": get_startup_enabled(),
     }
     _diag_cache_ts = now
     return _diag_cache

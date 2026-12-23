@@ -1,17 +1,20 @@
 """
-Local HTTP dashboard & JSON API server for Dangbei Remote Mic.
+Local HTTP API & UI server for Dangbei Remote Mic native desktop window.
 """
 
 import json
-import threading
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from typing import Optional
 
 from src.audio_sink import list_output_devices
 from src.bridge import TEST_WAV_PATH, DangbeiMicBridge
 from src.config import RESOURCE_ROOT
-from src.setup_helper import set_etw_sensitive_flag
+from src.setup_helper import (
+    open_bluetooth_settings,
+    open_sound_settings,
+    set_etw_sensitive_flag,
+    set_startup_enabled,
+)
 
 UI_INDEX = RESOURCE_ROOT / "ui" / "index.html"
 
@@ -19,7 +22,7 @@ UI_INDEX = RESOURCE_ROOT / "ui" / "index.html"
 def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int = 18765) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
-            return  # silence noisy HTTP access logs
+            return
 
         def _send_json(self, obj, code: int = 200):
             raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -47,7 +50,8 @@ def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int =
                 self.wfile.write(html)
                 return
             if path == "/api/status":
-                self._send_json(bridge.get_status())
+                force = "force=1" in self.path
+                self._send_json(bridge.get_status(force_diag=force))
                 return
             if path == "/api/devices":
                 self._send_json({"devices": list_output_devices()})
@@ -80,10 +84,33 @@ def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int =
                 updated = bridge.update_config(body)
                 self._send_json({"ok": True, "config": updated})
                 return
+            if path == "/api/keys/preset-ai":
+                updated = bridge.apply_ai_key_preset()
+                self._send_json({"ok": True, "config": updated})
+                return
             if path == "/api/setup/etw":
                 enabled = bool(body.get("enabled", True))
                 ok = set_etw_sensitive_flag(enabled)
                 self._send_json({"ok": ok, "enabled": enabled})
+                return
+            if path == "/api/setup/startup":
+                enabled = bool(body.get("enabled", False))
+                ok = set_startup_enabled(enabled)
+                self._send_json({"ok": ok, "enabled": enabled})
+                return
+            if path == "/api/system/bluetooth":
+                open_bluetooth_settings()
+                self._send_json({"ok": True})
+                return
+            if path == "/api/system/sound":
+                open_sound_settings()
+                self._send_json({"ok": True})
+                return
+            if path == "/api/system/open-url":
+                url = str(body.get("url", ""))
+                if url.startswith(("https://", "http://")):
+                    webbrowser.open(url)
+                self._send_json({"ok": True})
                 return
             if path == "/api/test/start":
                 self._send_json(bridge.start_mic_test())
