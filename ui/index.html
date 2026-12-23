@@ -256,12 +256,26 @@
       position: absolute; inset: 0; width: 100%; height: 100%;
       pointer-events: none; z-index: 1; overflow: visible;
     }
+    #leaderActiveSvg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 6; overflow: visible;
+    }
     .leader-path {
       fill: none; stroke: #d6dfec; stroke-width: 1.4;
       transition: stroke 0.16s, stroke-width 0.16s;
     }
-    .leader-path.active { stroke: #1677ff; stroke-width: 2.3; }
-    .leader-path.hit { stroke: #10b981; stroke-width: 2.8; }
+    .leader-active-path {
+      fill: none; stroke: #1677ff; stroke-width: 2.5; stroke-linecap: round;
+      filter: drop-shadow(0 2px 6px rgba(22, 119, 255, 0.35));
+    }
+    .leader-active-path.hit {
+      stroke: #10b981; stroke-width: 2.8;
+      filter: drop-shadow(0 2px 8px rgba(16, 185, 129, 0.45));
+    }
+    .leader-dot {
+      fill: #1677ff; stroke: #ffffff; stroke-width: 2;
+    }
+    .leader-dot.hit { fill: #10b981; }
 
     .key-col { display: flex; flex-direction: column; gap: 7px; position: relative; z-index: 2; }
     .kcard {
@@ -617,6 +631,7 @@
 
             <div id="keysBoard" class="keys-board">
               <svg id="leaderSvg"></svg>
+              <svg id="leaderActiveSvg"></svg>
 
               <!-- Left Column: 7 Key Cards -->
               <div id="leftKeyCol" class="key-col"></div>
@@ -1031,6 +1046,50 @@
       requestAnimationFrame(() => drawLeaderLines());
     }
 
+    let hoveredBtnId = "";
+    let liveHitBtnId = "";
+
+    function _computePathGeometry(board, bRect, bid) {
+      const card = board.querySelector(`.kcard[data-btn="${bid}"]`);
+      const rbtn = board.querySelector(`.rbtn[data-btn="${bid}"]`);
+      if (!card || !rbtn) return null;
+      const cR = card.getBoundingClientRect();
+      const rR = rbtn.getBoundingClientRect();
+      const isLeft = LEFT_KEYS.includes(bid);
+      const x1 = (isLeft ? cR.right : cR.left) - bRect.left;
+      const y1 = (cR.top + cR.height / 2) - bRect.top;
+      const x2 = (rR.left + rR.width / 2) - bRect.left;
+      const y2 = (rR.top + rR.height / 2) - bRect.top;
+      const dx = Math.abs(x2 - x1) * 0.55;
+      const cx1 = isLeft ? x1 + dx : x1 - dx;
+      const cx2 = isLeft ? x2 - dx * 0.45 : x2 + dx * 0.45;
+      return { d: `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`, x2, y2 };
+    }
+
+    function drawActiveLeaderLine() {
+      const board = document.getElementById("keysBoard");
+      const asvg = document.getElementById("leaderActiveSvg");
+      if (!board || !asvg || board.offsetWidth === 0) return;
+      const bRect = board.getBoundingClientRect();
+      asvg.setAttribute("viewBox", `0 0 ${bRect.width} ${bRect.height}`);
+      asvg.innerHTML = "";
+      const targetId = liveHitBtnId || hoveredBtnId || selectedBtnId;
+      if (!targetId) return;
+      const geom = _computePathGeometry(board, bRect, targetId);
+      if (!geom) return;
+      const isHit = !!liveHitBtnId;
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", geom.d);
+      path.setAttribute("class", "leader-active-path" + (isHit ? " hit" : ""));
+      asvg.appendChild(path);
+      const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      dot.setAttribute("cx", geom.x2);
+      dot.setAttribute("cy", geom.y2);
+      dot.setAttribute("r", "4.5");
+      dot.setAttribute("class", "leader-dot" + (isHit ? " hit" : ""));
+      asvg.appendChild(dot);
+    }
+
     function drawLeaderLines() {
       const board = document.getElementById("keysBoard");
       const svg = document.getElementById("leaderSvg");
@@ -1041,39 +1100,27 @@
 
       const allKeys = [...LEFT_KEYS, ...RIGHT_KEYS];
       for (const bid of allKeys) {
-        const card = board.querySelector(`.kcard[data-btn="${bid}"]`);
-        const rbtn = board.querySelector(`.rbtn[data-btn="${bid}"]`);
-        if (!card || !rbtn) continue;
-        const cR = card.getBoundingClientRect();
-        const rR = rbtn.getBoundingClientRect();
-        const isLeft = LEFT_KEYS.includes(bid);
-
-        const x1 = (isLeft ? cR.right : cR.left) - bRect.left;
-        const y1 = (cR.top + cR.height / 2) - bRect.top;
-        const x2 = (rR.left + rR.width / 2) - bRect.left;
-        const y2 = (rR.top + rR.height / 2) - bRect.top;
-        const dx = Math.abs(x2 - x1) * 0.55;
-        const cx1 = isLeft ? x1 + dx : x1 - dx;
-        const cx2 = isLeft ? x2 - dx * 0.45 : x2 + dx * 0.45;
-
+        const geom = _computePathGeometry(board, bRect, bid);
+        if (!geom) continue;
         const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("d", `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`);
-        path.setAttribute("class", "leader-path" + (bid === selectedBtnId ? " active" : ""));
+        path.setAttribute("d", geom.d);
+        path.setAttribute("class", "leader-path");
         path.dataset.btn = bid;
         svg.appendChild(path);
       }
+      drawActiveLeaderLine();
     }
 
     function highlightLine(btnId, on) {
-      const p = document.querySelector(`.leader-path[data-btn="${btnId}"]`);
-      if (p) p.classList.toggle("active", on || btnId === selectedBtnId);
+      hoveredBtnId = on ? btnId : "";
+      drawActiveLeaderLine();
     }
 
     function selectButton(btnId) {
       selectedBtnId = btnId;
       document.querySelectorAll(".rbtn").forEach(b => b.classList.toggle("selected", b.dataset.btn === btnId));
       document.querySelectorAll(".kcard").forEach(c => c.classList.toggle("selected", c.dataset.btn === btnId));
-      document.querySelectorAll(".leader-path").forEach(p => p.classList.toggle("active", p.dataset.btn === btnId));
+      drawActiveLeaderLine();
       updateLearnButtonUI();
     }
 
@@ -1348,10 +1395,11 @@
             const bid = s.last_key.id;
             const rEl = document.querySelector(`.rbtn[data-btn="${bid}"]`);
             const cEl = document.querySelector(`.kcard[data-btn="${bid}"]`);
-            const pEl = document.querySelector(`.leader-path[data-btn="${bid}"]`);
+            liveHitBtnId = bid;
+            drawActiveLeaderLine();
             if (rEl) { rEl.classList.add("live-hit"); setTimeout(() => rEl.classList.remove("live-hit"), 450); }
             if (cEl) { cEl.classList.add("live-hit"); setTimeout(() => cEl.classList.remove("live-hit"), 450); }
-            if (pEl) { pEl.classList.add("hit"); setTimeout(() => pEl.classList.remove("hit"), 450); }
+            setTimeout(() => { if (liveHitBtnId === bid) { liveHitBtnId = ""; drawActiveLeaderLine(); } }, 450);
           }
         } else {
           setBadge("stKey", s.config.swallow_f5 ? "F5防刷新已开" : "就绪", "badge-info");
