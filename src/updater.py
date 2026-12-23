@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 
 GITHUB_REPO = "228983641/dangbei-remote-mic"
+LATEST_WEB_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 LATEST_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 CREATE_NO_WINDOW = 0x08000000
 
@@ -52,28 +53,22 @@ def check_for_updates(current_version: str) -> Dict:
         _update_state["message"] = "正在连接 GitHub 检查最新版本..."
 
     try:
+        # Primary: follow /releases/latest redirect (NEVER hits GitHub 60/hr API rate limit!)
         req = urllib.request.Request(
-            LATEST_API_URL,
-            headers={
-                "User-Agent": f"DangbeiRemoteMic/{current_version}",
-                "Accept": "application/vnd.github+json",
-            },
+            LATEST_WEB_URL,
+            headers={"User-Agent": f"DangbeiRemoteMic/{current_version}"},
         )
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            final_url = resp.geturl()
 
-        tag = str(data.get("tag_name", "")).lstrip("vV")
-        rel_url = str(data.get("html_url", f"https://github.com/{GITHUB_REPO}/releases"))
-        notes = str(data.get("body", "") or "").strip()
-        dl_url = ""
-        size_bytes = 0
-        for asset in data.get("assets", []):
-            name = str(asset.get("name", ""))
-            if name.lower().endswith(".exe"):
-                dl_url = str(asset.get("browser_download_url", ""))
-                size_bytes = int(asset.get("size", 0) or 0)
-                break
+        tag = ""
+        if "/releases/tag/" in final_url:
+            tag = final_url.split("/releases/tag/")[-1].split("?")[0].strip().lstrip("vV")
+        if not tag:
+            raise RuntimeError(f"无法从 {final_url} 解析版本号")
 
+        dl_url = f"https://github.com/{GITHUB_REPO}/releases/download/v{tag}/DangbeiRemoteMic.exe"
+        rel_url = final_url
         has_upd = _parse_ver(tag) > _parse_ver(current_version)
         res = {
             "ok": True,
@@ -81,9 +76,9 @@ def check_for_updates(current_version: str) -> Dict:
             "latest_version": tag,
             "has_update": has_upd,
             "download_url": dl_url,
-            "size_mb": round(size_bytes / (1024 * 1024), 2) if size_bytes else 0,
+            "size_mb": 60,
             "release_url": rel_url,
-            "notes": notes,
+            "notes": "",
         }
         with _state_lock:
             _update_state.update({
@@ -92,7 +87,7 @@ def check_for_updates(current_version: str) -> Dict:
                 "has_update": has_upd,
                 "download_url": dl_url,
                 "release_url": rel_url,
-                "notes": notes,
+                "notes": "",
                 "message": f"发现新版本 v{tag}" if has_upd else f"当前已是最新版本 (v{current_version})",
             })
         return res
