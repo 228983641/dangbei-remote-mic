@@ -114,6 +114,7 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
         with patch("src.bridge.save_config"), patch("src.bridge.execute_action", side_effect=fake_exec):
             b = DangbeiMicBridge()
             b.config["ai_key_mapping_enabled"] = True
+            b.config["button_double_actions"] = {}
             b.config["button_actions"] = {
                 "power": "screen_toggle",
                 "up": "scroll_up",
@@ -266,6 +267,48 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
         self.assertEqual(len(toggled_auto), 1)
         self.assertIn(0xAD, keybd_calls)  # system_mute
         self.assertIn(0xB3, keybd_calls)  # media_play_pause
+        for extra_hk in ["lctrl+lalt+a", "lwin+v", "v", "3", "2"]:
+            self.assertIn(extra_hk, sent_hotkeys, f"Missing expected side-button hotkey: {extra_hk}")
+
+    def test_09_side_buttons_single_and_double_click(self):
+        executed = []
+
+        def fake_exec(action_id, *args):
+            executed.append(action_id)
+
+        with patch("src.bridge.save_config"), patch("src.bridge.execute_action", side_effect=fake_exec):
+            b = DangbeiMicBridge()
+            b.config["ai_key_mapping_enabled"] = True
+            b.config["button_double_actions"] = {}
+            b.config["button_actions"] = {"side_red": "undo", "side_white": "wetype_phrases"}
+            b.config["button_double_actions"] = {"side_red": "qq_screenshot", "side_white": "win_clipboard"}
+
+            # Side Red single-click -> undo (after 320ms window)
+            b._handle_remote_code("kbd:0x65")
+            time.sleep(0.42)
+            self.assertEqual(executed, ["undo"])
+
+            # Side Red double-click -> qq_screenshot (cancels single-click!)
+            executed.clear()
+            b._handle_remote_code("kbd:0x65")
+            time.sleep(0.08)
+            b._handle_remote_code("kbd:0x65")
+            time.sleep(0.42)
+            self.assertEqual(executed, ["qq_screenshot"])
+
+            # Side White single-click -> wetype_phrases
+            executed.clear()
+            b._handle_remote_code("kbd:0x4a")
+            time.sleep(0.42)
+            self.assertEqual(executed, ["wetype_phrases"])
+
+            # Side White double-click -> win_clipboard
+            executed.clear()
+            b._handle_remote_code("kbd:0x4a")
+            time.sleep(0.08)
+            b._handle_remote_code("kbd:0x4a")
+            time.sleep(0.42)
+            self.assertEqual(executed, ["win_clipboard"])
 
 
 if __name__ == "__main__":

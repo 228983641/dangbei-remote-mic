@@ -74,8 +74,8 @@ REMOTE_BUTTONS: List[Dict] = [
     {"id": "menu",       "name": "菜单键 ☰",   "default_code": "cc:0x0040",  "default_action": "paste",         "desc": "右下三横菜单键：默认粘贴 (Ctrl+V)"},
     {"id": "vol_up",     "name": "音量 +",     "default_code": "cc:0x00e9",  "default_action": "none",          "desc": "音量加键：默认保持系统音量调节"},
     {"id": "vol_down",   "name": "音量 -",     "default_code": "cc:0x00ea",  "default_action": "none",          "desc": "音量减键：默认保持系统音量调节"},
-    {"id": "side_red",   "name": "侧边红键",   "default_code": "kbd:0x65",   "default_action": "toggle_auto_send",    "desc": "右侧上方红色魔法键：推荐「松手自动发送」极速对话开关（也可改切换输入法/置顶/息屏）"},
-    {"id": "side_white", "name": "侧边白键",   "default_code": "kbd:0x4a",   "default_action": "clear_input",         "desc": "右侧下方白色快捷键：推荐「一键清空重说」(Ctrl+A+退格)，也可改窗口置顶/撤销/静音"},
+    {"id": "side_red",   "name": "侧边红键",   "default_code": "kbd:0x65",   "default_action": "undo",                "default_double": "qq_screenshot",  "desc": "右侧上方红色键：默认 单击=撤销重说 / 双击=QQ截图 (Ctrl+Alt+A)"},
+    {"id": "side_white", "name": "侧边白键",   "default_code": "kbd:0x4a",   "default_action": "wetype_phrases",      "default_double": "win_clipboard",  "desc": "右侧下方白色键：默认 单击=微信输入法常用词 (V3) / 双击=剪贴板 (Win+V)"},
 ]
 
 # Legacy alias for compatibility
@@ -95,8 +95,11 @@ ACTION_CATALOG: List[Dict] = [
     {"id": "new_chat",         "label": "新建对话 (Ctrl+N)",            "group": "AI 对话"},
     {"id": "toggle_auto_send", "label": "⚡ 开关「松手自动发送」极速模式", "group": "AI 对话"},
     {"id": "clear_input",      "label": "🧹 一键清空输入框重说 (Ctrl+A+退格)", "group": "AI 对话"},
+    {"id": "wetype_phrases",   "label": "💬 打开微信输入法常用词 (V3)",    "group": "AI 对话"},
+    {"id": "wetype_clipboard", "label": "📋 打开微信输入法剪贴板 (V2)",    "group": "AI 对话"},
     {"id": "switch_ime",       "label": "🔄 一键切换语音输入法",          "group": "AI 对话"},
     {"id": "undo",             "label": "撤销重说 (Ctrl+Z)",            "group": "编辑"},
+    {"id": "win_clipboard",    "label": "📋 打开系统剪贴板 (Win+V)",       "group": "编辑"},
     {"id": "copy",             "label": "复制 (Ctrl+C)",                "group": "编辑"},
     {"id": "paste",            "label": "粘贴 (Ctrl+V)",                "group": "编辑"},
     {"id": "esc",              "label": "返回 / 取消 (Esc)",            "group": "编辑"},
@@ -107,7 +110,8 @@ ACTION_CATALOG: List[Dict] = [
     {"id": "win_task_view",    "label": "打开 Windows 任务视图 (Win+Tab)", "group": "窗口与系统"},
     {"id": "toggle_always_on_top", "label": "📌 当前窗口一键置顶 / 取消置顶", "group": "窗口与系统"},
     {"id": "screen_toggle",    "label": "🌙 息屏 / 开屏切换",             "group": "窗口与系统"},
-    {"id": "screenshot",       "label": "📸 区域截图 (Win+Shift+S)",      "group": "窗口与系统"},
+    {"id": "qq_screenshot",    "label": "📸 QQ 截图 (Ctrl+Alt+A)",        "group": "窗口与系统"},
+    {"id": "screenshot",       "label": "📸 Windows 区域截图 (Win+Shift+S)", "group": "窗口与系统"},
     {"id": "show_desktop",     "label": "老板键 / 返回桌面 (Win+D)",    "group": "窗口与系统"},
     {"id": "system_mute",      "label": "🔇 系统全局静音 / 取消静音",     "group": "媒体"},
     {"id": "media_play_pause", "label": "⏯️ 播放 / 暂停媒体",             "group": "媒体"},
@@ -125,8 +129,13 @@ AI_CODING_PRESET_BINDINGS: Dict[str, str] = {
     "menu": "paste",
     "vol_up": "none",
     "vol_down": "none",
-    "side_red": "toggle_auto_send",
-    "side_white": "clear_input",
+    "side_red": "undo",
+    "side_white": "wetype_phrases",
+}
+
+AI_CODING_PRESET_DOUBLE_BINDINGS: Dict[str, str] = {
+    "side_red": "qq_screenshot",
+    "side_white": "win_clipboard",
 }
 
 DEFAULT_BUTTON_CODES: Dict[str, str] = {b["id"]: b["default_code"] for b in REMOTE_BUTTONS}
@@ -213,6 +222,18 @@ def execute_action(
         tap_hotkey("lctrl+a")
         time.sleep(0.03)
         tap_hotkey("backspace")
+    elif action_id == "qq_screenshot":
+        tap_hotkey("lctrl+lalt+a")
+    elif action_id == "wetype_phrases":
+        tap_hotkey("v")
+        time.sleep(0.05)
+        tap_hotkey("3")
+    elif action_id == "wetype_clipboard":
+        tap_hotkey("v")
+        time.sleep(0.05)
+        tap_hotkey("2")
+    elif action_id == "win_clipboard":
+        tap_hotkey("lwin+v")
     elif action_id == "toggle_always_on_top":
         now_top = _toggle_always_on_top()
         if on_notify:

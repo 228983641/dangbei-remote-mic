@@ -589,7 +589,7 @@
                   <div id="selBtnDesc" style="font-size:12px; color:var(--muted); margin-bottom:12px;"></div>
 
                   <div id="selActionArea">
-                    <div style="font-size:12px; font-weight:600; margin-bottom:6px;">绑定功能动作：</div>
+                    <div style="font-size:12px; font-weight:600; margin-bottom:6px;">单击功能动作：</div>
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                       <select id="selActionSelect" style="flex:1; min-width:210px;" onchange="onSelectActionChange()"></select>
                       <button id="btnLearnKey" class="btn btn-soft" onclick="toggleLearnKey()">按遥控器校准键码</button>
@@ -598,11 +598,15 @@
                       <input id="customActionInput" type="text" placeholder="自定义组合键，如 lctrl+shift+p" style="flex:1;" />
                       <button class="btn btn-primary" onclick="saveCustomButtonAction()">应用</button>
                     </div>
+                    <div style="font-size:12px; font-weight:600; margin:10px 0 6px;">双击功能动作（可选，320ms 连按触发）：</div>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                      <select id="selDoubleActionSelect" style="flex:1;" onchange="onSelectDoubleActionChange()"></select>
+                    </div>
                   </div>
                 </div>
 
                 <div class="tip-bar" style="margin-top:10px;">
-                  💡 <strong>侧边双键高阶玩法</strong>：🔴 <strong>侧边红键</strong> 推荐「⚡ 开关松手自动发送」或「🔄 切换输入法」；⚪ <strong>侧边白键</strong> 推荐「🧹 一键清空重说」或「📌 窗口置顶」/「🌙 息屏开关」。未响应的侧边键点「按遥控器校准键码」即可 1 秒自动识别！
+                  💡 <strong>侧边双键默认手势</strong>：🔴 <strong>侧边红键</strong> 单击=撤销重说 / 双击=QQ 截图 (Ctrl+Alt+A)；⚪ <strong>侧边白键</strong> 单击=微信输入法常用词 (V3) / 双击=系统剪贴板 (Win+V)。未响应的侧边键点「按遥控器校准键码」即可 1 秒自动识别！
                 </div>
 
                 <!-- Compact Overview of all key mappings -->
@@ -923,6 +927,24 @@
       crow.style.display = isCustom ? "flex" : "none";
       if (isCustom) document.getElementById("customActionInput").value = curAct.slice(7);
 
+      // Populate Double-Click Action dropdown
+      const dsel = document.getElementById("selDoubleActionSelect");
+      const doubleActions = currentStatus.config.button_double_actions || {};
+      const curDbl = doubleActions[btn.id] || "none";
+      dsel.innerHTML = "";
+      for (const [gname, items] of Object.entries(groups)) {
+        const og = document.createElement("optgroup");
+        og.label = gname;
+        for (const it of items) {
+          const op = document.createElement("option");
+          op.value = it.id;
+          op.textContent = it.id === "none" ? "不启用双击（单击 0 延迟）" : it.label;
+          if (curDbl === it.id) op.selected = true;
+          og.appendChild(op);
+        }
+        dsel.appendChild(og);
+      }
+
       const learnBtn = document.getElementById("btnLearnKey");
       if (currentStatus.learning_button_id === btn.id) {
         learnBtn.textContent = "等待按下遥控器... (点此取消)";
@@ -938,15 +960,27 @@
       const grid = document.getElementById("keySummaryGrid");
       grid.innerHTML = "";
       const actions = currentStatus.config.button_actions || {};
+      const dactions = currentStatus.config.button_double_actions || {};
       for (const b of (currentStatus.remote_buttons || [])) {
         if (b.locked) continue;
         const div = document.createElement("div");
         div.className = "ks-pill" + (b.id === selectedBtnId ? " selected" : "");
         div.dataset.btn = b.id;
         div.onclick = () => selectButton(b.id);
-        div.innerHTML = `<span class="ks-name">${b.name}</span><span class="ks-act">${getActionLabel(actions[b.id])}</span>`;
+        const dbl = dactions[b.id];
+        const actTxt = (dbl && dbl !== "none") ? `${getActionLabel(actions[b.id])} / 双击:${getActionLabel(dbl)}` : getActionLabel(actions[b.id]);
+        div.innerHTML = `<span class="ks-name">${b.name}</span><span class="ks-act">${actTxt}</span>`;
         grid.appendChild(div);
       }
+    }
+
+    async function onSelectDoubleActionChange() {
+      const val = document.getElementById("selDoubleActionSelect").value;
+      const dactions = Object.assign({}, (currentStatus.config.button_double_actions || {}));
+      dactions[selectedBtnId] = val;
+      await saveCfg({ button_double_actions: dactions });
+      renderKeySummary();
+      showToast("已更新双击功能");
     }
 
     async function onSelectActionChange() {

@@ -17,6 +17,7 @@ from src.ime_profiles import IME_PRESETS, HotkeyController
 from src.key_mapper import (
     ACTION_CATALOG,
     AI_CODING_PRESET_BINDINGS,
+    AI_CODING_PRESET_DOUBLE_BINDINGS,
     DEFAULT_BUTTON_CODES,
     REMOTE_BUTTONS,
     F5SwallowHook,
@@ -67,6 +68,9 @@ class DangbeiMicBridge:
         # Smart Task View state machine (so Home / Left / Right open Task View and D-pad navigates smoothly)
         self._task_view_open = False
         self._task_view_ts = 0.0
+        # Double-click gesture timers per button_id
+        self._click_timers: Dict[str, threading.Timer] = {}
+        self._click_lock = threading.Lock()
 
         # Test recording state
         self._test_mode = False
@@ -127,6 +131,7 @@ class DangbeiMicBridge:
         return self.update_config({
             "ai_key_mapping_enabled": True,
             "button_actions": dict(AI_CODING_PRESET_BINDINGS),
+            "button_double_actions": dict(AI_CODING_PRESET_DOUBLE_BINDINGS),
         })
 
     def start_learn_button(self, button_id: Optional[str]) -> Dict:
@@ -274,6 +279,30 @@ class DangbeiMicBridge:
                 self._task_view_open = True
                 self._task_view_ts = now
                 threading.Thread(target=execute_action, args=("task_view",), daemon=True).start()
+                return
+
+            double_action = self.config.get("button_double_actions", {}).get(btn_id, "none")
+            if double_action and double_action != "none":
+                # Dual-gesture mode: wait 320ms to distinguish single-click vs double-click
+                with self._click_lock:
+                    existing = self._click_timers.pop(btn_id, None)
+                    if existing is not None:
+                        existing.cancel()
+                        threading.Thread(
+                            target=execute_action,
+                            args=(double_action, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast),
+                            daemon=True,
+                        ).start()
+                    else:
+                        def _fire_single(aid=action_id, bid=btn_id):
+                            with self._click_lock:
+                                self._click_timers.pop(bid, None)
+                            if aid and aid != "none":
+                                execute_action(aid, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast)
+                        t = threading.Timer(0.32, _fire_single)
+                        t.daemon = True
+                        self._click_timers[btn_id] = t
+                        t.start()
                 return
 
             if action_id and action_id != "none":
