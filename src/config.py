@@ -1,10 +1,11 @@
+import copy
 import json
 import os
 import sys
 from pathlib import Path
 from typing import Dict
 
-APP_VERSION = "1.5.3"
+APP_VERSION = "1.5.4"
 
 if getattr(sys, "frozen", False):
     RESOURCE_ROOT = Path(sys._MEIPASS)
@@ -75,14 +76,28 @@ DEFAULT_CONFIG: Dict = {
 }
 
 
+_NESTED_DICT_KEYS = (
+    "button_actions",
+    "button_double_actions",
+    "button_long_actions",
+    "button_codes",
+)
+
+
 def load_config() -> Dict:
-    cfg = dict(DEFAULT_CONFIG)
+    cfg = copy.deepcopy(DEFAULT_CONFIG)
     src_path = CONFIG_PATH if CONFIG_PATH.exists() else _LEGACY_CONFIG_PATH
     if src_path.exists():
         try:
             saved = json.loads(src_path.read_text(encoding="utf-8"))
             if isinstance(saved, dict):
-                cfg.update(saved)
+                for k, v in saved.items():
+                    if k in _NESTED_DICT_KEYS and isinstance(v, dict) and isinstance(cfg.get(k), dict):
+                        merged = dict(cfg[k])
+                        merged.update(v)
+                        cfg[k] = merged
+                    else:
+                        cfg[k] = v
         except Exception:
             pass
     return cfg

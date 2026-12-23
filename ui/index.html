@@ -1021,11 +1021,14 @@
             const sv = sActs[bid] || "none";
             const dv = dActs[bid] || "none";
             const lv = lActs[bid] || "none";
+            const isVolDefault = (bid === "vol_up" || bid === "vol_down") && sv === "none";
+            const singleLabel = isVolDefault ? (bid === "vol_up" ? "系统音量 +" : "系统音量 -") : getShortActionLabel(sv);
+            const singleCls = (sv !== "none" || isVolDefault) ? "set" : "empty";
             card.innerHTML = `
               <div class="kcard-name">${SHORT_NAMES[bid] || bid}</div>
               <div class="kslot" onclick="event.stopPropagation(); openActionModal('${bid}','single')">
                 <span class="kslot-lbl">单击</span>
-                <span class="kslot-val ${sv !== 'none' ? 'set' : 'empty'}">${getShortActionLabel(sv)}</span>
+                <span class="kslot-val ${singleCls}">${singleLabel}</span>
               </div>
               <div class="kslot" onclick="event.stopPropagation(); openActionModal('${bid}','double')">
                 <span class="kslot-lbl">双击</span>
