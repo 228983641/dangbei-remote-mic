@@ -95,8 +95,8 @@ IME_PRESETS: Dict[str, Dict] = {
         "id": "wetype",
         "name": "微信输入法 (WeType)",
         "hotkey": "lalt+z",
-        "mode": "hold",
-        "tip": "在微信输入法设置中开启「语音输入」并将麦克风选为 CABLE Output，默认长按左 Alt+Z 说话。",
+        "mode": "toggle",
+        "tip": "在微信输入法设置中开启「语音输入」并将麦克风选为 CABLE Output。默认使用点按切换 (Alt+Z 开始/结束)，避免长按 Alt 导致图标闪烁。",
     },
     "doubao": {
         "id": "doubao",

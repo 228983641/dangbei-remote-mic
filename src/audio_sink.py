@@ -39,7 +39,14 @@ def list_output_devices(refresh: bool = False) -> List[Dict]:
 
 def find_vbcable_device() -> Optional[Dict]:
     devs = list_output_devices()
-    # Prefer WASAPI CABLE Input
+    # Strictly prefer "CABLE Input" (NOT "CABLE In 16ch") over WASAPI first
+    for d in devs:
+        nl = d["name"].lower()
+        if "cable input" in nl and "wasapi" in d["hostapi"].lower():
+            return d
+    for d in devs:
+        if "cable input" in d["name"].lower():
+            return d
     for d in devs:
         if d["is_vbcable"] and "wasapi" in d["hostapi"].lower():
             return d
