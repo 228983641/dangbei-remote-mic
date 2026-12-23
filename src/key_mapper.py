@@ -16,6 +16,11 @@ from src.ime_profiles import tap_hotkey
 
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
+dwmapi = ctypes.windll.dwmapi
+DWMWA_CLOAKED = 14
+WS_EX_TOOLWINDOW = 0x00000080
+SW_RESTORE = 9
+WNDENUMPROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
 
 WH_KEYBOARD_LL = 13
 WM_KEYDOWN = 0x0100
@@ -68,11 +73,11 @@ REMOTE_BUTTONS: List[Dict] = [
     {"id": "voice",      "name": "语音键",     "default_code": "kbd:0x3e",   "default_action": "voice_ptt",     "desc": "内置语音麦克风主按键（按住说话、松手上屏）", "locked": True},
     {"id": "up",         "name": "方向上",     "default_code": "kbd:0x52",   "default_action": "pgup",          "desc": "圆环上键：默认对话向上翻页 (不受鼠标位置影响)"},
     {"id": "down",       "name": "方向下",     "default_code": "kbd:0x51",   "default_action": "pgdn",          "desc": "圆环下键：默认对话向下翻页 (不受鼠标位置影响)"},
-    {"id": "left",       "name": "方向左",     "default_code": "kbd:0x50",   "default_action": "smart_app_switch", "desc": "圆环左键：未开任务台时自动呼出任务台，呼出后直接左移选窗口"},
-    {"id": "right",      "name": "方向右",     "default_code": "kbd:0x4f",   "default_action": "smart_app_switch", "desc": "圆环右键：未开任务台时自动呼出任务台，呼出后直接右移选窗口"},
+    {"id": "left",       "name": "方向左",     "default_code": "kbd:0x50",   "default_action": "win_prev",      "desc": "圆环左键：原生 Win32 瞬间切换到上一个软件窗口（零延迟、零弹窗）"},
+    {"id": "right",      "name": "方向右",     "default_code": "kbd:0x4f",   "default_action": "win_next",      "desc": "圆环右键：原生 Win32 瞬间切换到下一个软件窗口（连按依次轮换所有软件）"},
     {"id": "ok",         "name": "OK 确认键",  "default_code": "kbd:0x28",   "default_action": "send",          "desc": "圆环中心键：默认发送消息 (Enter)"},
     {"id": "back",       "name": "返回键",     "default_code": "cc:0x0224",  "default_action": "esc",           "desc": "方向环下方弧形键：默认返回/取消 (Esc)"},
-    {"id": "home",       "name": "主页键",     "default_code": "cc:0x0223",  "default_action": "task_view",     "desc": "左下房子键：打开 Windows 任务视图 (Win+Tab)；注：部分浏览器会原生响应主页键，也可用左右键直接呼出任务台"},
+    {"id": "home",       "name": "主页键",     "default_code": "cc:0x0223",  "default_action": "none",          "desc": "左下房子键：注：浏览器会强制原生响应主页键，切软件请直接用左右键"},
     {"id": "menu",       "name": "菜单键 ☰",   "default_code": "cc:0x0040",  "default_action": "paste",         "desc": "右下三横菜单键：默认粘贴 (Ctrl+V)"},
     {"id": "vol_up",     "name": "音量 +",     "default_code": "cc:0x00e9",  "default_action": "none",          "desc": "音量加键：默认保持系统音量调节"},
     {"id": "vol_down",   "name": "音量 -",     "default_code": "cc:0x00ea",  "default_action": "none",          "desc": "音量减键：默认保持系统音量调节"},
@@ -105,10 +110,8 @@ ACTION_CATALOG: List[Dict] = [
     {"id": "copy",             "label": "复制 (Ctrl+C)",                "group": "编辑"},
     {"id": "paste",            "label": "粘贴 (Ctrl+V)",                "group": "编辑"},
     {"id": "esc",              "label": "返回 / 取消 (Esc)",            "group": "编辑"},
-    {"id": "smart_app_switch", "label": "智能切软件 (呼出任务台后左右选)", "group": "窗口与系统"},
-    {"id": "app_next",         "label": "切换下一个软件 (Alt+Tab)",     "group": "窗口与系统"},
-    {"id": "app_prev",         "label": "切换上一个软件 (Alt+Shift+Tab)","group": "窗口与系统"},
-    {"id": "task_view",        "label": "打开常驻窗口切换器 (Ctrl+Alt+Tab)", "group": "窗口与系统"},
+    {"id": "win_next",         "label": "🪟 切换到下一个软件窗口 (原生零延迟)", "group": "窗口与系统"},
+    {"id": "win_prev",         "label": "🪟 切换到上一个软件窗口 (原生零延迟)", "group": "窗口与系统"},
     {"id": "win_task_view",    "label": "打开 Windows 任务视图 (Win+Tab)", "group": "窗口与系统"},
     {"id": "toggle_always_on_top", "label": "📌 当前窗口一键置顶 / 取消置顶", "group": "窗口与系统"},
     {"id": "screen_toggle",    "label": "🌙 息屏 / 开屏切换",             "group": "窗口与系统"},
@@ -123,11 +126,11 @@ AI_CODING_PRESET_BINDINGS: Dict[str, str] = {
     "power": "screen_toggle",
     "up": "pgup",
     "down": "pgdn",
-    "left": "smart_app_switch",
-    "right": "smart_app_switch",
+    "left": "win_prev",
+    "right": "win_next",
     "ok": "send",
     "back": "esc",
-    "home": "task_view",
+    "home": "none",
     "menu": "paste",
     "vol_up": "none",
     "vol_down": "none",
@@ -173,6 +176,68 @@ def _toggle_screen_power():
             user32.mouse_event(MOUSEEVENTF_MOVE, -1, 0, 0, 0)
 
 
+_win_cycle_lock = threading.Lock()
+_win_cycle_list: List = []
+_win_cycle_idx: int = 0
+_win_cycle_ts: float = 0.0
+
+
+def _list_real_windows() -> List:
+    wins = []
+
+    @WNDENUMPROC
+    def _cb(hwnd, _):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        if ex & WS_EX_TOOLWINDOW:
+            return True
+        cloaked = wt.DWORD(0)
+        dwmapi.DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, ctypes.byref(cloaked), ctypes.sizeof(cloaked))
+        if cloaked.value:
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length <= 0:
+            return True
+        buf = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buf, length + 1)
+        title = buf.value.strip()
+        if not title or title in ("Program Manager", "Windows Input Experience"):
+            return True
+        wins.append((hwnd, title))
+        return True
+
+    user32.EnumWindows(_cb, 0)
+    return wins
+
+
+def _switch_window_native(step: int) -> str:
+    """Instant native Win32 window cycling (bypasses Windows 11 Alt+Tab / Win+Tab restrictions)."""
+    global _win_cycle_list, _win_cycle_idx, _win_cycle_ts
+    with _win_cycle_lock:
+        now = time.time()
+        if not _win_cycle_list or (now - _win_cycle_ts) > 4.0:
+            _win_cycle_list = _list_real_windows()
+            fg = user32.GetForegroundWindow()
+            _win_cycle_idx = 0
+            for i, (h, _) in enumerate(_win_cycle_list):
+                if h == fg:
+                    _win_cycle_idx = i
+                    break
+        if len(_win_cycle_list) < 2:
+            return ""
+        _win_cycle_idx = (_win_cycle_idx + step) % len(_win_cycle_list)
+        _win_cycle_ts = now
+        hwnd, title = _win_cycle_list[_win_cycle_idx]
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, SW_RESTORE)
+        # Brief Alt tap unlocks SetForegroundWindow on Windows 11
+        user32.keybd_event(0x12, 0, 0, 0)
+        user32.keybd_event(0x12, 0, 2, 0)
+        user32.SetForegroundWindow(hwnd)
+        return title[:28]
+
+
 def _toggle_always_on_top() -> bool:
     hwnd = user32.GetForegroundWindow()
     if not hwnd:
@@ -194,10 +259,14 @@ def execute_action(
         return
     if action_id == "send":
         tap_hotkey("enter")
-    elif action_id == "app_next":
-        tap_hotkey("lalt+tab")
-    elif action_id == "app_prev":
-        tap_hotkey("lalt+lshift+tab")
+    elif action_id in ("win_next", "app_next", "smart_app_switch"):
+        title = _switch_window_native(+1)
+        if title and on_notify:
+            on_notify(f"🪟 切换窗口：{title}")
+    elif action_id in ("win_prev", "app_prev"):
+        title = _switch_window_native(-1)
+        if title and on_notify:
+            on_notify(f"🪟 切换窗口：{title}")
     elif action_id == "scroll_up":
         _mouse_wheel(120)
     elif action_id == "scroll_down":
@@ -206,13 +275,7 @@ def execute_action(
         tap_hotkey("pgup")
     elif action_id == "pgdn":
         tap_hotkey("pgdn")
-    elif action_id == "task_view":
-        # Windows 11 allows synthetic Win+Tab (unlike Alt+Tab/Ctrl+Alt+Tab which require UIAccess).
-        # Sending Tab right after Win+Tab focuses the first window card so Left/Right work immediately!
-        tap_hotkey("lwin+tab")
-        time.sleep(0.22)
-        tap_hotkey("tab")
-    elif action_id == "win_task_view":
+    elif action_id in ("task_view", "win_task_view"):
         tap_hotkey("lwin+tab")
     elif action_id == "screen_toggle":
         _toggle_screen_power()

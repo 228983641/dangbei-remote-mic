@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from typing import Dict
 
-APP_VERSION = "1.4.2"
+APP_VERSION = "1.4.3"
 
 if getattr(sys, "frozen", False):
     RESOURCE_ROOT = Path(sys._MEIPASS)
@@ -36,11 +36,11 @@ DEFAULT_CONFIG: Dict = {
         "power": "screen_toggle",
         "up": "pgup",
         "down": "pgdn",
-        "left": "smart_app_switch",
-        "right": "smart_app_switch",
+        "left": "win_prev",
+        "right": "win_next",
         "ok": "send",
         "back": "esc",
-        "home": "task_view",
+        "home": "none",
         "menu": "paste",
         "vol_up": "none",
         "vol_down": "none",

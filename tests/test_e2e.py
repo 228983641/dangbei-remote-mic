@@ -152,35 +152,14 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
             time.sleep(0.05)
             self.assertEqual(b.config["ime_preset"], "doubao")
 
-            # 3. Smart Task View state machine: Home opens Task View -> arrows pass through -> OK exits!
+            # 3. Native instant window switching via Left / Right (zero Win+Tab lag/conflict!)
+            b.config["button_actions"]["left"] = "win_prev"
+            b.config["button_actions"]["right"] = "win_next"
             executed.clear()
-            b._handle_remote_code("cc:0x0223")  # Home
+            b._handle_remote_code("kbd:0x4f")  # Right -> win_next
+            b._handle_remote_code("kbd:0x50")  # Left  -> win_prev
             time.sleep(0.05)
-            self.assertEqual(executed, ["task_view"])
-            self.assertTrue(b._task_view_open)
-
-            executed.clear()
-            b._handle_remote_code("kbd:0x4f")  # Right inside Task View -> should NOT fire extra action
-            b._handle_remote_code("kbd:0x50")  # Left inside Task View -> should NOT fire extra action
-            b._handle_remote_code("kbd:0x52")  # Up inside Task View -> should NOT scroll wheel
-            time.sleep(0.05)
-            self.assertEqual(executed, [], f"Arrows inside Task View should pass natively, got {executed}")
-
-            b._handle_remote_code("kbd:0x28")  # OK confirms & exits Task View
-            self.assertFalse(b._task_view_open)
-
-            # 4. First Right press when Task View closed -> auto-opens Task View; Back closes it
-            executed.clear()
-            b._handle_remote_code("kbd:0x4f")
-            time.sleep(0.05)
-            self.assertEqual(executed, ["task_view"])
-            self.assertTrue(b._task_view_open)
-
-            executed.clear()
-            b._handle_remote_code("cc:0x0224")  # Back -> Esc & close Task View
-            time.sleep(0.05)
-            self.assertEqual(executed, ["esc"])
-            self.assertFalse(b._task_view_open)
+            self.assertEqual(executed, ["win_next", "win_prev"])
 
             # 5. Interactive key learning for unknown vendor handle
             b.start_learn_button("side_red")
@@ -239,11 +218,13 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
         toggled_auto = []
         keybd_calls = []
 
+        switched_wins = []
         with (
             patch("src.key_mapper.tap_hotkey", side_effect=lambda hk: sent_hotkeys.append(hk)),
             patch("src.key_mapper._mouse_wheel", side_effect=lambda d: sent_wheels.append(d)),
             patch("src.key_mapper._toggle_screen_power", side_effect=lambda: toggled_screen.append(1)),
             patch("src.key_mapper._toggle_always_on_top", side_effect=lambda: (toggled_top.append(1), True)[1]),
+            patch("src.key_mapper._switch_window_native", side_effect=lambda step: (switched_wins.append(step), "DemoWin")[1]),
             patch("src.key_mapper.user32.keybd_event", side_effect=lambda vk, *a: keybd_calls.append(vk)),
         ):
             for item in ACTION_CATALOG:
@@ -257,12 +238,13 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
             execute_action("custom:lctrl+shift+p")
 
         # Verify every single category fired cleanly
-        for expected_hk in ["enter", "lalt+tab", "lalt+lshift+tab", "pgup", "pgdn", "lwin+tab", "tab", "esc", "lctrl+z", "lctrl+n", "lwin+lshift+s", "lctrl+c", "lctrl+v", "lwin+d", "lctrl+a", "backspace", "lctrl+shift+p"]:
+        for expected_hk in ["enter", "pgup", "pgdn", "lwin+tab", "esc", "lctrl+z", "lctrl+n", "lwin+lshift+s", "lctrl+c", "lctrl+v", "lwin+d", "lctrl+a", "backspace", "lctrl+shift+p"]:
             self.assertIn(expected_hk, sent_hotkeys, f"Missing expected hotkey dispatch: {expected_hk}")
+        self.assertEqual(switched_wins, [1, -1])
         self.assertEqual(sent_wheels, [120, -120])
         self.assertEqual(len(toggled_screen), 1)
         self.assertEqual(len(toggled_top), 1)
-        self.assertEqual(len(notified), 1)
+        self.assertGreaterEqual(len(notified), 1)
         self.assertEqual(len(switched_ime), 1)
         self.assertEqual(len(toggled_auto), 1)
         self.assertIn(0xAD, keybd_calls)  # system_mute
