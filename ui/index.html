@@ -429,10 +429,10 @@
 
             <div class="setting-row">
               <div>
-                <div class="setting-title">松手停麦延迟：<strong id="timeoutLabel">280 ms</strong></div>
-                <div class="setting-sub">松开语音键后等待尾音结束再释放输入法热键</div>
+                <div class="setting-title">松手停麦缓冲：<strong id="timeoutLabel">1100 ms</strong></div>
+                <div class="setting-sub">松开语音键后等待 ETW 尾音流播完再释放输入法热键（推荐 1000~1200 ms）</div>
               </div>
-              <input id="timeoutSlider" type="range" min="150" max="600" step="20" value="280" style="width:200px;" oninput="document.getElementById('timeoutLabel').textContent=this.value+' ms'" onchange="saveCfg({ voice_stop_timeout_ms: Number(this.value) })" />
+              <input id="timeoutSlider" type="range" min="800" max="2000" step="50" value="1100" style="width:200px;" oninput="document.getElementById('timeoutLabel').textContent=this.value+' ms'" onchange="saveCfg({ voice_stop_timeout_ms: Number(this.value) })" />
             </div>
           </div>
         </section>

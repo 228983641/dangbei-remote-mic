@@ -247,9 +247,9 @@ def _alloc_props(session_name: str):
     props.Wnode.BufferSize = total_size
     props.Wnode.Flags = WNODE_FLAG_TRACED_GUID
     props.Wnode.ClientContext = 1
-    props.BufferSize = 64
-    props.MinimumBuffers = 4
-    props.MaximumBuffers = 32
+    props.BufferSize = 4
+    props.MinimumBuffers = 8
+    props.MaximumBuffers = 64
     props.LogFileMode = EVENT_TRACE_REAL_TIME_MODE
     props.FlushTimer = 1
     props.LoggerNameOffset = ctypes.sizeof(EVENT_TRACE_PROPERTIES)

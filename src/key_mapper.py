@@ -67,10 +67,17 @@ AI_CODING_PRESET_BINDINGS = {
 
 
 class F5SwallowHook:
-    """Swallows F5 key events while enabled so holding Dangbei's voice key never refreshes browsers."""
+    """Swallows F5 key events while enabled and fires instant on_f5_down / on_f5_up callbacks (<1ms)."""
 
-    def __init__(self):
+    def __init__(
+        self,
+        on_f5_down: Optional[Callable[[], None]] = None,
+        on_f5_up: Optional[Callable[[], None]] = None,
+    ):
         self.enabled = True
+        self.on_f5_down = on_f5_down
+        self.on_f5_up = on_f5_up
+        self._f5_held = False
         self._hook = None
         self._thread: Optional[threading.Thread] = None
         self._tid: Optional[int] = None
@@ -81,6 +88,7 @@ class F5SwallowHook:
         if self._running:
             return
         self._running = True
+        self._f5_held = False
         self._thread = threading.Thread(target=self._loop, name="F5SwallowHook", daemon=True)
         self._thread.start()
 
@@ -89,10 +97,21 @@ class F5SwallowHook:
 
         @HOOKPROC
         def _proc(nCode, wParam, lParam):
-            if nCode >= 0 and self.enabled:
+            if nCode >= 0:
                 kb = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
                 if kb.vkCode == VK_F5 and not (kb.flags & LLKHF_INJECTED):
-                    return 1  # swallow F5
+                    if wParam in (WM_KEYDOWN, WM_SYSKEYDOWN):
+                        if not self._f5_held:
+                            self._f5_held = True
+                            if self.on_f5_down:
+                                threading.Thread(target=self.on_f5_down, daemon=True).start()
+                    elif wParam in (WM_KEYUP, WM_SYSKEYUP):
+                        if self._f5_held:
+                            self._f5_held = False
+                            if self.on_f5_up:
+                                threading.Thread(target=self.on_f5_up, daemon=True).start()
+                    if self.enabled:
+                        return 1  # swallow F5
             return user32.CallNextHookEx(self._hook, nCode, wParam, lParam)
 
         self._cb_ref = _proc

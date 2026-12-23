@@ -27,7 +27,10 @@ class DangbeiMicBridge:
         self.decoder = StreamingHbgDecoder(gain_db=float(self.config.get("gain_db", 8.0)))
         self.sink = VirtualMicSink(device_name=self.config.get("output_device", ""))
         self.hotkeys = HotkeyController()
-        self.f5_hook = F5SwallowHook()
+        self.f5_hook = F5SwallowHook(
+            on_f5_down=self._on_f5_down,
+            on_f5_up=self._on_f5_up,
+        )
         self.f5_hook.enabled = bool(self.config.get("swallow_f5", True))
         self._apply_ime_config()
 
@@ -35,6 +38,8 @@ class DangbeiMicBridge:
         self._lock = threading.Lock()
         self._running = False
         self._voice_active = False
+        self._f5_held = False
+        self._f5_released_t = 0.0
         self._last_voice_t = 0.0
         self._level = 0.0
         self._error = ""
@@ -156,6 +161,22 @@ class DangbeiMicBridge:
             if mapped:
                 threading.Thread(target=tap_hotkey, args=(mapped,), daemon=True).start()
 
+    def _on_f5_down(self):
+        self._f5_held = True
+        self._last_key_code = "0x3e"
+        self._last_key_name = "语音键 (F5)"
+        self._last_key_at = time.time()
+        if not self._voice_active:
+            self._voice_active = True
+            self._last_voice_t = time.time()
+            self.decoder.reset()
+            if not self._test_mode:
+                self.hotkeys.on_voice_start()
+
+    def _on_f5_up(self):
+        self._f5_held = False
+        self._f5_released_t = time.time()
+
     def _on_voice_frame(self, frame60: bytes):
         now = time.time()
         self._last_voice_t = now
@@ -174,6 +195,7 @@ class DangbeiMicBridge:
 
     def _end_voice_session(self):
         self._voice_active = False
+        self._f5_held = False
         self._level = 0.0
         if self._test_mode:
             self._test_mode = False
@@ -189,9 +211,13 @@ class DangbeiMicBridge:
 
     def _watchdog_loop(self):
         while not self._watchdog_stop.is_set():
-            if self._voice_active:
-                timeout_s = float(self.config.get("voice_stop_timeout_ms", 280)) / 1000.0
-                if (time.time() - self._last_voice_t) > timeout_s:
+            if self._voice_active and not self._f5_held:
+                # Wait for ETW's final audio flush after F5 release before stopping IME
+                tail_s = max(0.85, float(self.config.get("voice_stop_timeout_ms", 1100)) / 1000.0)
+                now = time.time()
+                since_release = (now - self._f5_released_t) if self._f5_released_t > 0 else 999.0
+                since_audio = now - self._last_voice_t
+                if since_release >= tail_s and since_audio >= 0.45:
                     self._end_voice_session()
             time.sleep(0.03)
 

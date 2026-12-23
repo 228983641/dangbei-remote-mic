@@ -11,9 +11,15 @@ import numpy as np
 import sounddevice as sd
 
 
-def list_output_devices() -> List[Dict]:
+def list_output_devices(refresh: bool = False) -> List[Dict]:
     devices = []
     try:
+        if refresh:
+            try:
+                sd._terminate()
+                sd._initialize()
+            except Exception:
+                pass
         hostapis = sd.query_hostapis()
         for idx, d in enumerate(sd.query_devices()):
             if d["max_output_channels"] > 0:

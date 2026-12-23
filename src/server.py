@@ -54,7 +54,7 @@ def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int =
                 self._send_json(bridge.get_status(force_diag=force))
                 return
             if path == "/api/devices":
-                self._send_json({"devices": list_output_devices()})
+                self._send_json({"devices": list_output_devices(refresh=True)})
                 return
             if path == "/api/test/audio.wav":
                 if not TEST_WAV_PATH.exists():
