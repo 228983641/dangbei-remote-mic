@@ -3,211 +3,362 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>当贝无线麦 1.1.0</title>
+  <title>当贝无线麦 · Dangbei Remote Mic</title>
   <style>
     :root {
-      --bg: #f3f5f9;
-      --sidebar: #f8f9fc;
+      --bg: #f3f6fb;
+      --sidebar: #ffffff;
       --card: #ffffff;
-      --border: #e5e8f0;
-      --text: #1c2430;
-      --muted: #6b7688;
-      --primary: #1a73e8;
-      --primary-hover: #155ec0;
-      --ok-bg: #e8f7ee;
-      --ok-text: #157f47;
-      --warn-bg: #f3f4f6;
-      --warn-text: #596577;
-      --err-bg: #fdecec;
-      --err-text: #c63636;
+      --border: #e5eaf3;
+      --border-strong: #d4dce9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1677ff;
+      --primary-2: #0ea5e9;
+      --primary-hover: #0958d9;
+      --primary-soft: #eef5ff;
+      --ok: #10b981;
+      --ok-bg: #ecfdf5;
+      --ok-text: #047857;
+      --warn-bg: #fffbeb;
+      --warn-text: #b45309;
+      --err-bg: #fef2f2;
+      --err-text: #dc2626;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
     }
     * { box-sizing: border-box; user-select: none; }
-    input, select { user-select: text; }
+    input, select, textarea { user-select: text; }
     html, body {
       margin: 0; padding: 0; height: 100%; overflow: hidden;
-      font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      font-family: "Microsoft YaHei UI", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
       background: var(--bg); color: var(--text); font-size: 13px;
+      -webkit-font-smoothing: antialiased;
     }
-    .app {
-      display: flex; height: 100vh; width: 100vw;
-    }
-    /* Left sidebar */
+    .app { display: flex; height: 100vh; width: 100vw; }
+
+    /* Sidebar */
     .sidebar {
-      width: 72px; background: var(--sidebar); border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; align-items: center; padding: 12px 6px;
-      flex-shrink: 0;
+      width: 78px; background: var(--sidebar); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 16px 0 14px; gap: 6px; flex-shrink: 0;
+      box-shadow: 2px 0 12px rgba(15, 23, 42, 0.025);
+    }
+    .brand-logo {
+      width: 42px; height: 42px; border-radius: 12px; margin-bottom: 10px;
+      background: linear-gradient(135deg, #1677ff, #0ea5e9);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 20px; position: relative;
+      box-shadow: 0 6px 14px rgba(22, 119, 255, 0.28);
+    }
+    .brand-logo::after {
+      content: ""; position: absolute; right: 5px; top: 8px;
+      width: 4px; height: 9px; border-radius: 3px; background: #ff4d4f;
     }
     .nav-btn {
-      width: 58px; height: 54px; border: none; background: transparent;
-      border-radius: 10px; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 4px;
-      color: var(--muted); cursor: pointer; margin-bottom: 6px;
-      transition: all 0.12s ease; font-size: 11.5px; font-weight: 500;
+      width: 60px; height: 54px; border-radius: 12px; border: none;
+      background: transparent; color: var(--muted); cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; font-size: 11.5px; font-weight: 500; position: relative;
+      transition: all 0.18s ease;
     }
-    .nav-btn:hover { background: #eef1f7; color: var(--text); }
+    .nav-btn:hover { background: #f1f5f9; color: var(--text); }
     .nav-btn.active {
-      background: #e6f0fe; color: var(--primary); font-weight: 600;
-      position: relative;
+      background: var(--primary-soft); color: var(--primary); font-weight: 600;
     }
     .nav-btn.active::before {
-      content: ""; position: absolute; left: -6px; top: 14px; bottom: 14px;
-      width: 3px; border-radius: 2px; background: var(--primary);
+      content: ""; position: absolute; left: -9px; top: 14px; bottom: 14px;
+      width: 3.5px; border-radius: 0 4px 4px 0; background: var(--primary);
     }
-    .nav-icon { font-size: 17px; line-height: 1; }
+    .nav-icon { font-size: 18px; line-height: 1; }
     .sidebar-bottom {
-      margin-top: auto; width: 32px; height: 32px; border-radius: 50%;
-      border: 1px solid var(--border); display: flex; align-items: center;
-      justify-content: center; font-size: 11px; color: var(--muted);
+      margin-top: auto; width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+      font-size: 12px; color: var(--muted); background: #f8fafc;
     }
-    .sidebar-bottom.ok { border-color: #86efac; color: var(--ok-text); background: var(--ok-bg); }
+    .sidebar-bottom.ok {
+      border-color: #a7f3d0; background: var(--ok-bg); color: var(--ok);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.12);
+    }
 
-    /* Main content area */
-    .main {
-      flex: 1; display: flex; flex-direction: column; min-width: 0;
-    }
+    /* Main Workspace */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .scroll-area {
-      flex: 1; overflow-y: auto; padding: 18px 22px 20px;
+      flex: 1; overflow-y: auto; padding: 18px 22px 24px;
+      scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent;
     }
-    .tab-page { display: none; }
+    .tab-page { display: none; animation: fadeIn 0.18s ease; }
     .tab-page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
+    /* Hero Banner */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #17335e 100%);
+      color: #fff; border-radius: 16px; padding: 16px 20px; margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+    }
+    .hero-left { display: flex; flex-direction: column; gap: 5px; }
+    .hero-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .hero-pill {
+      font-size: 11px; padding: 2px 9px; border-radius: 99px;
+      background: rgba(255,255,255,0.14); color: #e2e8f0; font-weight: 500;
+    }
+    .hero-sub { font-size: 12px; color: #94a3b8; }
+    .hero-wave-wrap {
+      flex: 1; max-width: 260px; height: 42px; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
+      padding: 4px 10px; display: flex; align-items: center; gap: 10px;
+    }
+    #waveCanvas { width: 100%; height: 32px; display: block; }
+    .hero-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* Cards */
     .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow-sm);
     }
     .card-hdr {
       display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 12px;
+      margin-bottom: 12px; gap: 10px;
     }
     .card-title {
-      font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 10px;
+      font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;
     }
     .device-chip {
-      font-size: 12px; font-weight: 500; color: var(--muted);
-      background: #f1f4f9; padding: 3px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 500; color: #475569;
+      background: #f1f5f9; padding: 3px 10px; border-radius: 99px;
     }
-    .link-btn {
-      border: none; background: transparent; color: var(--primary);
-      cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 4px 8px;
-      border-radius: 6px;
-    }
-    .link-btn:hover { background: #eff6ff; }
 
-    /* Step rows (matching 无线麦 win版) */
+    /* Step Rows */
     .step-row {
       display: flex; align-items: center; gap: 12px;
-      padding: 11px 0; border-bottom: 1px solid #f0f2f7;
+      padding: 11px 0; border-top: 1px solid #f1f5f9;
     }
-    .step-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .step-row:first-of-type { border-top: none; padding-top: 2px; }
     .step-num {
-      width: 22px; height: 22px; border-radius: 50%; background: #eef1f6;
-      color: var(--muted); font-size: 12px; font-weight: 700;
+      width: 24px; height: 24px; border-radius: 50%; background: #eef2f6;
+      color: #64748b; font-size: 12px; font-weight: 700;
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .step-num.done { background: var(--ok-bg); color: var(--ok-text); }
-    .step-label { width: 112px; font-weight: 600; font-size: 13px; flex-shrink: 0; }
-    .step-desc { flex: 1; color: var(--muted); font-size: 12.5px; min-width: 0; }
-    .step-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .step-num.done { background: var(--ok-bg); color: var(--ok-text); border: 1px solid #a7f3d0; }
+    .step-label { width: 96px; font-weight: 600; flex-shrink: 0; color: var(--text); }
+    .step-desc { flex: 1; color: var(--muted); font-size: 12.2px; line-height: 1.5; }
+    .step-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 
+    /* Badges & Buttons */
     .badge {
-      display: inline-block; padding: 4px 12px; border-radius: 999px;
-      font-size: 12px; font-weight: 600; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
     }
     .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
     .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
     .badge-err { background: var(--err-bg); color: var(--err-text); }
+    .badge-info { background: var(--primary-soft); color: var(--primary); }
 
     .btn {
-      border: 1px solid #d5dbe6; background: #fff; color: var(--text);
-      padding: 6px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
-      cursor: pointer; transition: all 0.12s ease; white-space: nowrap;
+      padding: 6px 13px; border-radius: 9px; border: 1px solid var(--border-strong);
+      background: #fff; color: var(--text); font-size: 12.2px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
     }
-    .btn:hover { background: #f6f8fb; }
+    .btn:hover { background: #f8fafc; border-color: #94a3b8; transform: translateY(-0.5px); }
     .btn-primary {
-      background: var(--primary); border-color: var(--primary); color: #fff;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      border-color: transparent; color: #fff; font-weight: 600;
+      box-shadow: 0 3px 10px rgba(22, 119, 255, 0.24);
     }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-danger {
-      background: #e5484d; border-color: #e5484d; color: #fff;
+    .btn-primary:hover { filter: brightness(1.05); color: #fff; }
+    .btn-danger { background: #fff; border-color: #fecaca; color: #dc2626; }
+    .btn-danger:hover { background: #fef2f2; }
+    .btn-soft { background: var(--primary-soft); border-color: #bfdbfe; color: var(--primary); font-weight: 600; }
+    .btn-soft:hover { background: #dbeafe; }
+    .link-btn {
+      background: transparent; border: none; color: var(--primary);
+      font-size: 12.5px; cursor: pointer; font-weight: 600; padding: 4px 8px; border-radius: 6px;
     }
-    .btn-danger:hover { background: #cf3439; }
+    .link-btn:hover { background: var(--primary-soft); }
 
-    /* Setting rows with toggle switch */
+    /* Setting Rows & Switches */
     .setting-row {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 11px 0; border-bottom: 1px solid #f0f2f7;
+      padding: 12px 0; border-top: 1px solid #f1f5f9; gap: 14px;
     }
-    .setting-row:last-child { border-bottom: none; padding-bottom: 2px; }
-    .setting-title { font-weight: 600; font-size: 13px; }
-    .setting-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .setting-row:first-of-type { border-top: none; padding-top: 2px; }
+    .setting-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+    .setting-sub { color: var(--muted); font-size: 12px; line-height: 1.45; }
 
-    /* Toggle Switch */
-    .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch { position: relative; display: inline-block; width: 42px; height: 23px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
-      position: absolute; cursor: pointer; inset: 0;
-      background: #cbd5e1; border-radius: 999px; transition: 0.2s;
+      position: absolute; cursor: pointer; inset: 0; background: #cbd5e1;
+      border-radius: 24px; transition: 0.2s;
     }
-    .slider:before {
-      position: absolute; content: ""; height: 16px; width: 16px;
-      left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s;
+    .slider::before {
+      content: ""; position: absolute; height: 17px; width: 17px; left: 3px; bottom: 3px;
+      background: #fff; border-radius: 50%; transition: 0.2s;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
     }
-    input:checked + .slider { background: var(--primary); }
-    input:checked + .slider:before { transform: translateX(18px); }
+    .switch input:checked + .slider { background: var(--primary); }
+    .switch input:checked + .slider::before { transform: translateX(19px); }
 
-    /* Voice meter & IME grid */
-    .meter-box {
-      display: flex; align-items: center; gap: 10px;
-      margin-top: 8px; padding: 8px 12px; background: #f7f9fc;
-      border-radius: 8px; border: 1px solid var(--border);
-    }
-    .meter-bar { flex: 1; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
-    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22c55e, #1a73e8); transition: width 0.08s linear; }
-
-    .ime-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px;
-    }
-    .ime-card {
-      border: 1.5px solid var(--border); border-radius: 10px; padding: 11px 12px;
-      cursor: pointer; transition: all 0.12s; background: #fff;
-    }
-    .ime-card:hover { border-color: #93c5fd; }
-    .ime-card.active { border-color: var(--primary); background: #eff6ff; }
-    .ime-name { font-weight: 700; font-size: 13px; }
-    .ime-hk { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
-
+    /* Alert / Tip Banners */
     .tip-bar {
-      margin-top: 10px; padding: 9px 12px; border-radius: 8px;
-      background: #f5f8ff; border-left: 3px solid var(--primary);
-      font-size: 12px; color: #475569;
+      margin-top: 10px; padding: 10px 13px; border-radius: 10px;
+      background: #f0f7ff; border: 1px solid #d0e5ff; color: #1e40af;
+      font-size: 12.2px; line-height: 1.55;
+    }
+    .warn-bar {
+      margin-top: 10px; padding: 10px 13px; border-radius: 10px;
+      background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+      font-size: 12.2px; line-height: 1.55; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
 
-    input[type="text"], select {
-      border: 1px solid #d5dbe6; border-radius: 7px; padding: 6px 10px;
-      font-size: 12.5px; background: #fff; color: var(--text);
+    /* Form Controls */
+    select, input[type="text"] {
+      padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border-strong);
+      background: #fff; color: var(--text); font-size: 12.5px; outline: none;
+      transition: border-color 0.15s;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #f0f2f7; }
-    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    select:focus, input[type="text"]:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(22,119,255,0.12); }
 
-    /* Bottom status bar */
-    .statusbar {
-      height: 30px; background: #f8f9fc; border-top: 1px solid var(--border);
-      padding: 0 16px; display: flex; align-items: center; justify-content: space-between;
+    /* IME Grid */
+    .ime-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .ime-item {
+      border: 1.5px solid var(--border); border-radius: 12px; padding: 11px 13px;
+      cursor: pointer; transition: all 0.16s ease; background: #fff;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .ime-item:hover { border-color: #93c5fd; background: #fafcff; transform: translateY(-1px); }
+    .ime-item.active {
+      border-color: var(--primary); background: var(--primary-soft);
+      box-shadow: 0 4px 12px rgba(22, 119, 255, 0.12);
+    }
+    .ime-name { font-weight: 700; font-size: 13px; color: var(--text); }
+    .ime-meta { font-size: 11.5px; color: var(--muted); }
+
+    /* Interactive Remote Layout (Tab 2) */
+    .remote-studio {
+      display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start;
+    }
+    .remote-stage {
+      background: linear-gradient(180deg, #f8fafc 0%, #eef2f9 100%);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 10px 14px; display: flex; flex-direction: column; align-items: center;
+    }
+    .remote-hint { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    /* Realistic White Dangbei Remote */
+    .remote-wrap { position: relative; width: 114px; height: 368px; }
+    .remote-body {
+      position: relative; width: 98px; height: 364px; margin-left: 4px;
+      background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+      border-radius: 18px; border: 1.5px solid #dce3ee;
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.12), inset 0 1px 0 #fff;
+    }
+    .remote-mic-hole {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      width: 4px; height: 4px; border-radius: 50%; background: #94a3b8;
+    }
+    .rbtn {
+      position: absolute; border: 1.2px solid #d5dde8; background: #ffffff;
+      color: #475569; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; transition: all 0.14s ease;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.06);
+    }
+    .rbtn:hover { border-color: var(--primary); color: var(--primary); background: #f0f7ff; }
+    .rbtn.selected {
+      border-color: var(--primary) !important; background: #dbeafe !important;
+      color: var(--primary) !important; box-shadow: 0 0 0 3px rgba(22,119,255,0.28) !important;
+      z-index: 3;
+    }
+    .rbtn.live-hit {
+      border-color: #10b981 !important; background: #d1fae5 !important;
+      color: #047857 !important; box-shadow: 0 0 0 4px rgba(16,185,129,0.35) !important;
+      transform: scale(0.95);
+    }
+    /* Power */
+    .r-power { top: 22px; left: 37px; width: 24px; height: 24px; border-radius: 50%; color: #ef4444; font-size: 12px; }
+    /* Voice curved pill */
+    .r-voice { top: 54px; left: 22px; width: 54px; height: 18px; border-radius: 10px; font-size: 11px; color: var(--primary); }
+    /* D-pad ring */
+    .r-ring {
+      position: absolute; top: 82px; left: 13px; width: 72px; height: 72px;
+      border-radius: 50%; border: 1.2px solid #d5dde8; background: #fbfdff;
+      box-shadow: inset 0 2px 5px rgba(15,23,42,0.05);
+    }
+    .r-up    { top: 84px;  left: 37px; width: 24px; height: 18px; border-radius: 9px 9px 4px 4px; border: none; background: transparent; box-shadow: none; }
+    .r-down  { top: 134px; left: 37px; width: 24px; height: 18px; border-radius: 4px 4px 9px 9px; border: none; background: transparent; box-shadow: none; }
+    .r-left  { top: 106px; left: 15px; width: 18px; height: 24px; border-radius: 9px 4px 4px 9px; border: none; background: transparent; box-shadow: none; }
+    .r-right { top: 106px; left: 65px; width: 18px; height: 24px; border-radius: 4px 9px 9px 4px; border: none; background: transparent; box-shadow: none; }
+    .r-ok    { top: 102px; left: 33px; width: 32px; height: 32px; border-radius: 50%; font-size: 10px; }
+    /* Back */
+    .r-back  { top: 164px; left: 24px; width: 50px; height: 18px; border-radius: 10px; font-size: 11px; }
+    /* Home & Menu */
+    .r-home  { top: 192px; left: 16px; width: 24px; height: 24px; border-radius: 50%; font-size: 11px; }
+    .r-menu  { top: 192px; left: 58px; width: 24px; height: 24px; border-radius: 50%; font-size: 11px; }
+    /* Volume Rocker */
+    .r-vol-up { top: 226px; left: 37px; width: 24px; height: 26px; border-radius: 12px 12px 2px 2px; font-size: 13px; }
+    .r-vol-dn { top: 252px; left: 37px; width: 24px; height: 26px; border-radius: 2px 2px 12px 12px; font-size: 13px; }
+    /* Right-Edge Side Buttons (Signature Dangbei Red & White!) */
+    .r-side-red {
+      top: 52px; left: 100px; width: 10px; height: 34px; border-radius: 0 5px 5px 0;
+      background: linear-gradient(180deg, #ff5f5f, #ef4444); border-color: #dc2626; color: #fff;
+    }
+    .r-side-red:hover { background: #dc2626; color: #fff; }
+    .r-side-white {
+      top: 94px; left: 100px; width: 10px; height: 38px; border-radius: 0 5px 5px 0;
+      background: linear-gradient(180deg, #ffffff, #e2e8f0); border-color: #cbd5e1;
+    }
+    .remote-brand {
+      position: absolute; bottom: 18px; left: 0; right: 0; text-align: center;
+      font-size: 10px; letter-spacing: 1.5px; color: #cbd5e1; font-weight: 700;
+    }
+
+    /* Key summary grid */
+    .key-summary {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px;
+    }
+    .ks-pill {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: #fafcff; cursor: pointer; font-size: 12px; transition: all 0.14s;
+    }
+    .ks-pill:hover, .ks-pill.selected { border-color: var(--primary); background: var(--primary-soft); }
+    .ks-name { font-weight: 600; color: var(--text); }
+    .ks-act { font-size: 11.5px; color: var(--primary); font-weight: 500; }
+
+    /* Footer */
+    .footer {
+      height: 32px; background: #fff; border-top: 1px solid var(--border);
+      padding: 0 18px; display: flex; align-items: center; justify-content: space-between;
       font-size: 11.5px; color: var(--muted); flex-shrink: 0;
     }
-    audio { height: 30px; max-width: 260px; }
+
+    /* Floating Toast */
+    .toast {
+      position: fixed; top: 14px; right: 18px; z-index: 999;
+      background: #0f172a; color: #fff; padding: 9px 15px; border-radius: 10px;
+      font-size: 12.5px; font-weight: 500; box-shadow: 0 10px 24px rgba(15,23,42,0.22);
+      opacity: 0; pointer-events: none; transform: translateY(-8px); transition: all 0.22s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    audio { height: 28px; width: 200px; }
   </style>
 </head>
 <body>
+  <div id="toast" class="toast"></div>
+
   <div class="app">
-    <!-- Left Sidebar -->
+    <!-- Left Navigation Sidebar -->
     <nav class="sidebar">
+      <div class="brand-logo" title="当贝无线麦">🎙️</div>
       <button class="nav-btn active" data-tab="device" onclick="switchTab('device', this)">
-        <span class="nav-icon">🔗</span><span>设备</span>
+        <span class="nav-icon">📡</span><span>设备</span>
       </button>
       <button class="nav-btn" data-tab="keys" onclick="switchTab('keys', this)">
-        <span class="nav-icon">⌨️</span><span>按键</span>
+        <span class="nav-icon">🎮</span><span>按键</span>
       </button>
       <button class="nav-btn" data-tab="voice" onclick="switchTab('voice', this)">
         <span class="nav-icon">🎙️</span><span>语音</span>
@@ -216,9 +367,9 @@
         <span class="nav-icon">📖</span><span>教程</span>
       </button>
       <button class="nav-btn" data-tab="about" onclick="switchTab('about', this)">
-        <span class="nav-icon">💬</span><span>支持</span>
+        <span class="nav-icon">✨</span><span>支持</span>
       </button>
-      <div id="sideDot" class="sidebar-bottom" title="服务状态">●</div>
+      <div id="sideDot" class="sidebar-bottom" title="服务运行状态">●</div>
     </nav>
 
     <!-- Main Area -->
@@ -227,10 +378,27 @@
 
         <!-- TAB 1: 设备 -->
         <section id="tab-device" class="tab-page active">
+          <!-- Hero Status Banner -->
+          <div class="hero">
+            <div class="hero-left">
+              <div class="hero-title">
+                <span>当贝无线麦</span>
+                <span id="heroState" class="hero-pill">检测中</span>
+              </div>
+              <div id="heroSub" class="hero-sub">当前输入法：微信输入法 · 40ms 低延迟实时流</div>
+            </div>
+            <div class="hero-wave-wrap">
+              <canvas id="waveCanvas" width="220" height="32"></canvas>
+            </div>
+            <div class="hero-right">
+              <button id="btnService" class="btn btn-primary" onclick="toggleService()">启动连接</button>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-hdr">
               <div class="card-title">
-                <span>设备状态</span>
+                <span>五步连接诊断</span>
                 <span id="deviceChip" class="device-chip">当贝遥控器 · HBG RC</span>
               </div>
               <button class="link-btn" onclick="poll(true)">↻ 重新检查</button>
@@ -239,8 +407,8 @@
             <!-- 1. 设备选择 -->
             <div class="step-row">
               <div id="num1" class="step-num">1</div>
-              <div class="step-label">设备选择</div>
-              <div class="step-desc">在 Windows 蓝牙中配对并连接当贝蓝牙语音遥控器。</div>
+              <div class="step-label">蓝牙配对</div>
+              <div class="step-desc">在 Windows 蓝牙中配对并连接当贝蓝牙语音遥控器（Dangbei）。</div>
               <div class="step-actions">
                 <button class="btn" onclick="post('/api/system/bluetooth')">蓝牙设置</button>
                 <span id="stRemote" class="badge badge-warn">检测中</span>
@@ -250,63 +418,68 @@
             <!-- 2. 遥控器连接 -->
             <div class="step-row">
               <div id="num2" class="step-num">2</div>
-              <div class="step-label">遥控器连接</div>
-              <div class="step-desc">通过 Windows 原生 ETW 实时桥接当贝 60 字节语音流。</div>
+              <div class="step-label">实时桥接</div>
+              <div class="step-desc">40ms 主动刷新 Windows 原生蓝牙 ETW，无损解码 60 字节语音流。</div>
               <div class="step-actions">
-                <button id="btnEnableEtw" class="btn" style="display:none;" onclick="enableEtw()">开启完整包</button>
+                <button id="btnEnableEtw" class="btn btn-soft" style="display:none;" onclick="enableEtw()">开启完整包</button>
                 <span id="stConn" class="badge badge-warn">未启动</span>
-                <button id="btnService" class="btn btn-primary" onclick="toggleService()">启动连接</button>
               </div>
             </div>
 
             <!-- 3. 按键接收 -->
             <div class="step-row">
               <div id="num3" class="step-num">3</div>
-              <div class="step-label">按键接收</div>
-              <div id="lastKeyDesc" class="step-desc">支持拦截语音键 F5 防误刷新，并自定义 AI 快捷键。</div>
+              <div class="step-label">遥控按键</div>
+              <div id="lastKeyDesc" class="step-desc">支持 F5 防误刷新、方向键切软件/滚对话、电源键息屏与双侧键自定义。</div>
               <div class="step-actions">
-                <span id="stKey" class="badge badge-warn">待检测</span>
-                <button class="btn" onclick="switchTab('keys')">按键设置</button>
+                <span id="stKey" class="badge badge-info">就绪</span>
+                <button class="btn" onclick="switchTab('keys')">可视化配置</button>
               </div>
             </div>
 
             <!-- 4. 虚拟音频 -->
             <div class="step-row">
               <div id="num4" class="step-num">4</div>
-              <div class="step-label">虚拟音频</div>
-              <div class="step-desc">安装 VB-Cable 后，在微信/豆包输入法选 CABLE Output 即可。</div>
+              <div class="step-label">虚拟声卡</div>
+              <div class="step-desc">需安装免费 <strong>VB-Cable</strong>，并将 <strong>CABLE Output</strong> 格式设为 <strong>1 通道 16 位 48000 Hz</strong>。</div>
               <div class="step-actions">
+                <button class="btn btn-soft" onclick="openUrl('https://vb-audio.com/Cable/')">下载 VB-Cable</button>
+                <button class="btn" onclick="post('/api/system/sound')">声音设置</button>
                 <span id="stVbc" class="badge badge-warn">未安装</span>
-                <button class="btn" onclick="switchTab('voice')">语音设置</button>
               </div>
             </div>
 
             <!-- 5. 话筒测试 -->
             <div class="step-row">
               <div id="num5" class="step-num">5</div>
-              <div class="step-label">话筒测试（可选）</div>
-              <div id="testDesc" class="step-desc">点「开始测试」，按住当贝语音键说一句 3 秒话后松手试听。</div>
+              <div class="step-label">话筒试听</div>
+              <div id="testDesc" class="step-desc">点「开始测试」，按住当贝语音键说 3 秒话后松手回放试听。</div>
               <div class="step-actions">
                 <audio id="testAudio" controls style="display:none;"></audio>
                 <button id="btnTest" class="btn" onclick="startTest()">开始测试</button>
               </div>
             </div>
-
-            <div class="meter-box">
-              <span id="voiceState" class="badge badge-warn">待机</span>
-              <div class="meter-bar"><div id="meterFill" class="meter-fill"></div></div>
-              <span id="frameStats" style="font-size:11.5px; color:var(--muted);">语音帧: 0</span>
-            </div>
           </div>
 
           <!-- 通用设置 -->
           <div class="card">
-            <div class="card-hdr"><div class="card-title">通用设置</div></div>
+            <div class="card-hdr"><div class="card-title">通用设置与快捷启动</div></div>
 
             <div class="setting-row">
               <div>
-                <div class="setting-title">随 Windows 启动</div>
-                <div class="setting-sub">通过高权限计划任务静默开机自启（免每次 UAC 弹窗）</div>
+                <div class="setting-title">桌面启动图标</div>
+                <div class="setting-sub">在桌面创建「当贝无线麦」快捷方式，方便随时双击打开</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="stShortcut" class="badge badge-warn">未创建</span>
+                <button class="btn btn-soft" onclick="createShortcut()">创建桌面图标</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">随 Windows 静默开机自启</div>
+                <div class="setting-sub">通过高权限计划任务后台自启，开机免每次点 UAC 弹窗</div>
               </div>
               <label class="switch">
                 <input id="chkStartup" type="checkbox" onchange="toggleStartup(this.checked)" />
@@ -316,8 +489,8 @@
 
             <div class="setting-row">
               <div>
-                <div class="setting-title">启动程序时自动运行服务</div>
-                <div class="setting-sub">打开软件后自动启动实时蓝牙 ETW 语音桥接</div>
+                <div class="setting-title">启动程序时自动运行语音桥接</div>
+                <div class="setting-sub">打开软件即刻连接当贝蓝牙遥控器并推流至虚拟声卡</div>
               </div>
               <label class="switch">
                 <input id="chkAutoStart" type="checkbox" onchange="saveCfg({ auto_start_service: this.checked })" />
@@ -327,8 +500,8 @@
 
             <div class="setting-row">
               <div>
-                <div class="setting-title">关闭窗口时隐藏到任务栏</div>
-                <div class="setting-sub">保留右下角托盘图标；关闭此项则点 × 完全退出</div>
+                <div class="setting-title">关闭窗口时隐藏到系统托盘</div>
+                <div class="setting-sub">保留右下角托盘图标后台工作；关闭此项则点 × 完全退出</div>
               </div>
               <label class="switch">
                 <input id="chkHideClose" type="checkbox" onchange="saveCfg({ hide_to_tray_on_close: this.checked })" />
@@ -338,46 +511,92 @@
           </div>
         </section>
 
-        <!-- TAB 2: 按键 -->
+        <!-- TAB 2: 按键 (交互式实体当贝遥控器) -->
         <section id="tab-keys" class="tab-page">
           <div class="card">
             <div class="card-hdr">
-              <div class="card-title">语音键防误触 & 按键映射</div>
-              <button class="btn btn-primary" onclick="applyAiPreset()">一键套用 AI 助手预设</button>
+              <div class="card-title">
+                <span>当贝遥控器全按键可视化映射</span>
+                <span id="liveKeyBadge" class="badge badge-info">按下遥控器可实时高亮</span>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-primary" onclick="applyAiPreset()">一键套用 AI 助手推荐布局</button>
+              </div>
             </div>
 
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">拦截语音键（F5）防止误刷新网页</div>
-                <div class="setting-sub">当贝遥控器语音键默认发送键盘 F5，开启后自动吞掉 F5 避免刷新浏览器/IDE</div>
-              </div>
-              <label class="switch">
+            <div style="display:flex; gap:24px; padding-bottom:12px; border-bottom:1px solid #f1f5f9; margin-bottom:14px; flex-wrap:wrap;">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
                 <input id="chkSwallowF5" type="checkbox" onchange="saveCfg({ swallow_f5: this.checked })" />
-                <span class="slider"></span>
+                <span><strong>拦截语音键 F5</strong>（防止误刷新网页）</span>
               </label>
-            </div>
-
-            <div class="setting-row">
-              <div>
-                <div class="setting-title">启用自定义按键映射</div>
-                <div class="setting-sub">开启后将下方物理按键映射为指定快捷键（留空则保持系统原样）</div>
-              </div>
-              <label class="switch">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
                 <input id="chkKeyMap" type="checkbox" onchange="saveCfg({ ai_key_mapping_enabled: this.checked })" />
-                <span class="slider"></span>
+                <span><strong>启用全按键智能映射</strong>（含电源息屏、方向键、侧边红白键）</span>
               </label>
             </div>
-          </div>
 
-          <div class="card">
-            <div class="card-hdr">
-              <div class="card-title">物理按键映射表</div>
-              <button class="btn btn-primary" onclick="saveKeyBindings()">保存按键映射</button>
+            <div class="remote-studio">
+              <!-- Left: 1:1 Interactive White Dangbei Remote -->
+              <div class="remote-stage">
+                <div class="remote-wrap">
+                  <div class="remote-body">
+                    <div class="remote-mic-hole"></div>
+                    <button class="rbtn r-power" data-btn="power" title="电源键" onclick="selectButton('power')">⏻</button>
+                    <button class="rbtn r-voice" data-btn="voice" title="语音键 (按住说话)" onclick="selectButton('voice')">🎙️</button>
+
+                    <div class="r-ring"></div>
+                    <button class="rbtn r-up" data-btn="up" title="方向上" onclick="selectButton('up')">▲</button>
+                    <button class="rbtn r-down" data-btn="down" title="方向下" onclick="selectButton('down')">▼</button>
+                    <button class="rbtn r-left" data-btn="left" title="方向左" onclick="selectButton('left')">◀</button>
+                    <button class="rbtn r-right" data-btn="right" title="方向右" onclick="selectButton('right')">▶</button>
+                    <button class="rbtn r-ok" data-btn="ok" title="OK 确认键" onclick="selectButton('ok')">OK</button>
+
+                    <button class="rbtn r-back" data-btn="back" title="返回键" onclick="selectButton('back')">↩</button>
+                    <button class="rbtn r-home" data-btn="home" title="主页键" onclick="selectButton('home')">⌂</button>
+                    <button class="rbtn r-menu" data-btn="menu" title="菜单键" onclick="selectButton('menu')">☰</button>
+
+                    <button class="rbtn r-vol-up" data-btn="vol_up" title="音量 +" onclick="selectButton('vol_up')">+</button>
+                    <button class="rbtn r-vol-dn" data-btn="vol_down" title="音量 -" onclick="selectButton('vol_down')">−</button>
+
+                    <div class="remote-brand">DANGBEI</div>
+                  </div>
+                  <!-- Signature Right-Side Red & White Buttons -->
+                  <button class="rbtn r-side-red" data-btn="side_red" title="侧边红键（魔法键）" onclick="selectButton('side_red')"></button>
+                  <button class="rbtn r-side-white" data-btn="side_white" title="侧边白键（对焦键）" onclick="selectButton('side_white')"></button>
+                </div>
+                <div class="remote-hint">点击遥控器任意按键进行配置<br/>右侧凸出为 🔴侧边红键 / ⚪侧边白键</div>
+              </div>
+
+              <!-- Right: Selected Button Inspector -->
+              <div>
+                <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px 16px;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+                    <div id="selBtnTitle" style="font-size:15px; font-weight:700;">OK 确认键</div>
+                    <span id="selBtnCode" class="badge badge-info">kbd:0x28</span>
+                  </div>
+                  <div id="selBtnDesc" style="font-size:12px; color:var(--muted); margin-bottom:12px;"></div>
+
+                  <div id="selActionArea">
+                    <div style="font-size:12px; font-weight:600; margin-bottom:6px;">绑定功能动作：</div>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                      <select id="selActionSelect" style="flex:1; min-width:210px;" onchange="onSelectActionChange()"></select>
+                      <button id="btnLearnKey" class="btn btn-soft" onclick="toggleLearnKey()">按遥控器校准键码</button>
+                    </div>
+                    <div id="customActionRow" style="display:none; margin-top:8px; gap:8px; align-items:center;">
+                      <input id="customActionInput" type="text" placeholder="自定义组合键，如 lctrl+shift+p" style="flex:1;" />
+                      <button class="btn btn-primary" onclick="saveCustomButtonAction()">应用</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tip-bar" style="margin-top:10px;">
+                  💡 <strong>侧边双键推荐玩法</strong>：🔴 <strong>侧边红键</strong> 设为「一键切换语音输入法」（微信 ↔ 豆包 ↔ Win+H），⚪ <strong>侧边白键</strong> 设为「撤销重说 (Ctrl+Z)」。若电源键或侧边键未响应，选中后点「按遥控器校准键码」再按一下该键即可秒速识别！
+                </div>
+
+                <!-- Compact Overview of all key mappings -->
+                <div id="keySummaryGrid" class="key-summary"></div>
+              </div>
             </div>
-            <table>
-              <thead><tr><th>遥控器按键</th><th>HID 键码</th><th>映射快捷键（如 enter / esc / pgup / lctrl+z）</th></tr></thead>
-              <tbody id="keyTableBody"></tbody>
-            </table>
           </div>
         </section>
 
@@ -386,7 +605,7 @@
           <div class="card">
             <div class="card-hdr">
               <div class="card-title">内置语音输入法预设</div>
-              <span style="font-size:12px; color:var(--muted);">点选即刻生效</span>
+              <span style="font-size:12px; color:var(--muted);">点选即刻生效 · 支持侧边红键循环切换</span>
             </div>
             <div id="imeGrid" class="ime-grid"></div>
             <div id="customRow" style="display:none; margin-top:12px; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -394,7 +613,7 @@
               <input id="customHotkey" type="text" placeholder="如 lalt+z / ralt / f8" style="width:160px;" />
               <select id="customMode">
                 <option value="hold">按住说话 (Hold)</option>
-                <option value="toggle">按下开始 / 松手结束 (Toggle)</option>
+                <option value="toggle">点按切换 (Toggle)</option>
                 <option value="none">不发热键 (仅推流)</option>
               </select>
               <button class="btn btn-primary" onclick="saveCustomIme()">保存</button>
@@ -404,29 +623,34 @@
             <div class="setting-row" style="margin-top:8px;">
               <div>
                 <div class="setting-title">热键触发方式</div>
-                <div class="setting-sub">若输入法设置为「按住说话」选按住，若为「点按开始/结束」选切换</div>
+                <div class="setting-sub">微信/豆包/搜狗默认「按住说话」，讯飞/Win+H 默认「点按切换」</div>
               </div>
               <select id="imeModeOverride" style="width:200px;" onchange="saveCfg({ ime_mode_override: this.value })">
                 <option value="auto">自动（随输入法预设）</option>
-                <option value="hold">按住说话 (Hold)</option>
-                <option value="toggle">点按切换 (Toggle)</option>
+                <option value="hold">强制按住说话 (Hold)</option>
+                <option value="toggle">强制点按切换 (Toggle)</option>
               </select>
             </div>
           </div>
 
           <div class="card">
             <div class="card-hdr">
-              <div class="card-title">虚拟声卡与音频参数</div>
+              <div class="card-title">虚拟声卡（VB-Cable）与音频参数</div>
               <div style="display:flex; gap:8px;">
-                <button class="btn" onclick="post('/api/system/sound')">系统声音设置</button>
+                <button class="btn btn-soft" onclick="openUrl('https://vb-audio.com/Cable/')">下载 VB-Cable</button>
+                <button class="btn" onclick="post('/api/system/sound')">声音设置</button>
                 <button class="btn" onclick="refreshDevices()">刷新设备</button>
               </div>
             </div>
 
+            <div class="warn-bar" style="margin-top:0; margin-bottom:10px;">
+              <span>⚠️ <strong>必看防无声设置</strong>：安装 VB-Cable 后，务必进入 Windows <strong>系统 → 声音 → CABLE Output 属性 → 格式</strong>，改为 <strong>1 通道，16 位，48000 Hz</strong>（否则默认 16 通道 192kHz 会导致微信输入法提示音量低/无字）。</span>
+            </div>
+
             <div class="setting-row">
               <div>
-                <div class="setting-title">音频输出设备（虚拟声卡）</div>
-                <div class="setting-sub">推荐保持自动选择 VB-Cable (CABLE Input)</div>
+                <div class="setting-title">音频输出目标（虚拟声卡）</div>
+                <div class="setting-sub">推荐保持自动选择 VB-Cable (CABLE Input · WASAPI)</div>
               </div>
               <select id="deviceSelect" style="width:290px;" onchange="saveCfg({ output_device: this.value })"></select>
             </div>
@@ -434,7 +658,7 @@
             <div class="setting-row">
               <div>
                 <div class="setting-title">麦克风音量增益：<strong id="gainLabel">+14.0 dB</strong></div>
-                <div class="setting-sub">觉得识别声音偏小时可适当调大（推荐 +12 ~ +18 dB）</div>
+                <div class="setting-sub">当贝遥控器原生底噪极低，推荐 +12 ~ +18 dB 以获得最佳识别率</div>
               </div>
               <input id="gainSlider" type="range" min="0" max="24" step="1" value="14" style="width:200px;" oninput="onGainInput(this.value)" onchange="saveCfg({ gain_db: Number(this.value) })" />
             </div>
@@ -442,7 +666,7 @@
             <div class="setting-row">
               <div>
                 <div class="setting-title">松手停麦缓冲：<strong id="timeoutLabel">300 ms</strong></div>
-                <div class="setting-sub">松开语音键后等待尾音播完再释放输入法热键（已启用 40ms 主动刷新，推荐 250~400 ms）</div>
+                <div class="setting-sub">已启用 40ms 主动刷新，松手后等待尾音播完即释放热键（推荐 250~400 ms）</div>
               </div>
               <input id="timeoutSlider" type="range" min="180" max="1500" step="20" value="300" style="width:200px;" oninput="document.getElementById('timeoutLabel').textContent=this.value+' ms'" onchange="saveCfg({ voice_stop_timeout_ms: Number(this.value) })" />
             </div>
@@ -452,22 +676,22 @@
         <!-- TAB 4: 教程 -->
         <section id="tab-guide" class="tab-page">
           <div class="card">
-            <div class="card-hdr"><div class="card-title">四步快速上手指南</div></div>
+            <div class="card-hdr"><div class="card-title">四步零坑上手指南</div></div>
             <div class="step-row">
               <div class="step-num done">1</div>
-              <div class="step-desc"><strong>配对当贝遥控器</strong>：打开 Windows 蓝牙设置，将当贝蓝牙语音遥控器（Dangbei）配对连接至电脑。</div>
+              <div class="step-desc"><strong>配对当贝蓝牙遥控器</strong>：打开 Windows 蓝牙设置配对 <strong>Dangbei</strong> 遥控器（Realtek HBG RC）。</div>
             </div>
             <div class="step-row">
               <div class="step-num done">2</div>
-              <div class="step-desc"><strong>开启蓝牙完整包开关（仅首次）</strong>：在「设备」页确认第 2 步「开启完整包」已开启；首次写入后需<strong>重启一次电脑</strong>，让系统蓝牙驱动解除 11 字节截断。</div>
+              <div class="step-desc"><strong>开启蓝牙完整包开关（仅首次）</strong>：在「设备」页点击第 2 步「开启完整包」，随后<strong>重启一次电脑</strong>，让 Windows 蓝牙驱动解除 11 字节截断。</div>
             </div>
             <div class="step-row">
               <div class="step-num done">3</div>
-              <div class="step-desc"><strong>安装免费虚拟声卡 VB-Cable</strong>：安装后将默认输入设备设为 <strong>CABLE Output</strong>，并在「系统 → 声音 → CABLE Output 属性 → 格式」里把格式改为 <strong>1 通道，16 位，48000 Hz</strong>（避免 VB-Cable 默认 16 通道 192kHz 导致微信输入法无声/音量过低）。</div>
+              <div class="step-desc"><strong>安装并设置 VB-Cable（最关键一步！）</strong>：下载安装免费 <a href="#" onclick="openUrl('https://vb-audio.com/Cable/');return false;">VB-Cable</a>，在 Windows 声音设置里把默认输入设为 <strong>CABLE Output</strong>，并点进 <strong>CABLE Output 属性 → 格式</strong> 改为 <strong>1 通道，16 位，48000 Hz</strong>（切勿保留默认的 16 通道 192kHz）。</div>
             </div>
             <div class="step-row">
               <div class="step-num done">4</div>
-              <div class="step-desc"><strong>按住说话、松手上屏</strong>：在「语音」页点选你的输入法，回到任意聊天窗或编辑器，按住当贝语音键说话即可！</div>
+              <div class="step-desc"><strong>按住说话 + 全按键掌控电脑</strong>：在「语音」页选好输入法（如微信输入法），回到任意输入框按住当贝语音键即可说话上屏；在「按键」页可自定义 OK 发送、左右切软件、上下滚对话、主页任务台、电源息屏及侧边红白双键！</div>
             </div>
           </div>
         </section>
@@ -478,24 +702,24 @@
             <div class="card-hdr"><div class="card-title">关于 当贝无线麦 (Dangbei Remote Mic)</div></div>
             <div class="setting-row">
               <div>
-                <div class="setting-title">当前版本</div>
-                <div id="aboutVer" class="setting-sub">v1.1.0 · MIT 开源协议</div>
+                <div class="setting-title">当前版本与开源仓库</div>
+                <div id="aboutVer" class="setting-sub">v1.2.0 · MIT 开源协议</div>
               </div>
-              <button class="btn" onclick="openUrl('https://github.com/228983641/dangbei-remote-mic')">打开 GitHub 主页</button>
+              <button class="btn btn-primary" onclick="openUrl('https://github.com/228983641/dangbei-remote-mic')">打开 GitHub 主页</button>
             </div>
             <div class="setting-row">
               <div>
                 <div class="setting-title">下载 VB-Cable 免费虚拟声卡</div>
-                <div class="setting-sub">用于把遥控器语音作为标准系统麦克风提供给输入法与会议软件</div>
+                <div class="setting-sub">官方下载地址：https://vb-audio.com/Cable/（安装后设为 1 通道 16 位 48000 Hz）</div>
               </div>
-              <button class="btn" onclick="openUrl('https://vb-audio.com/Cable/')">前往下载</button>
+              <button class="btn btn-soft" onclick="openUrl('https://vb-audio.com/Cable/')">前往下载</button>
             </div>
             <div class="setting-row">
               <div>
-                <div class="setting-title">还原系统 ETW 注册表开关</div>
-                <div class="setting-sub">删除 EtwLogSensitiveData 键（下次重启后恢复 Windows 默认状态）</div>
+                <div class="setting-title">还原系统蓝牙 ETW 注册表开关</div>
+                <div class="setting-sub">卸载本软件前可一键删除 EtwLogSensitiveData 键（下次重启生效）</div>
               </div>
-              <button class="btn" onclick="restoreEtw()">一键还原</button>
+              <button class="btn btn-danger" onclick="restoreEtw()">一键还原</button>
             </div>
           </div>
         </section>
@@ -503,10 +727,11 @@
       </div>
 
       <!-- Bottom Status Bar -->
-      <div class="statusbar">
-        <span id="statusHint">• 一切就绪，按住当贝遥控器语音键即可说话。</span>
-        <span id="statusVer">v1.1.0</span>
-      </div>
+      <footer class="footer">
+        <span id="statusHint">• 正在初始化...</span>
+        <span id="frameStats" style="font-family:monospace;">语音帧: 0</span>
+        <span id="statusVer">v1.2.0</span>
+      </footer>
     </div>
   </div>
 
@@ -514,13 +739,36 @@
     let currentStatus = null;
     let initDone = false;
     let wasTesting = false;
+    let selectedBtnId = "ok";
+    let lastToastAt = 0;
+    let lastHitAt = 0;
+    let waveHistory = new Array(36).fill(0.04);
 
-    async function api(url, opts) {
-      const r = await fetch(url, opts);
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
+      document.getElementById("tab-" + id).classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      else {
+        const match = document.querySelector(`.nav-btn[data-tab="${id}"]`);
+        if (match) match.classList.add("active");
+      }
+    }
+
+    async function api(url, opt) {
+      const r = await fetch(url, opt);
       return await r.json();
     }
     async function post(url, body) {
-      return await api(url, {
+      return api(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body || {}),
@@ -528,30 +776,47 @@
     }
     function openUrl(url) { post("/api/system/open-url", { url }); }
 
-    function switchTab(name, btnEl) {
-      document.querySelectorAll(".tab-page").forEach(el => el.classList.remove("active"));
-      document.getElementById("tab-" + name).classList.add("active");
-      document.querySelectorAll(".nav-btn").forEach(b => {
-        b.classList.toggle("active", b.dataset.tab === name);
-      });
-    }
-
     function setBadge(id, text, cls) {
       const el = document.getElementById(id);
+      if (!el) return;
       el.textContent = text;
       el.className = "badge " + cls;
+    }
+
+    // Animated Canvas Waveform
+    function drawWave(level, active) {
+      waveHistory.shift();
+      waveHistory.push(active ? Math.max(0.12, Math.min(1.0, level)) : 0.05);
+      const canvas = document.getElementById("waveCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const barW = 3.5, gap = 2.6;
+      const count = Math.min(waveHistory.length, Math.floor(w / (barW + gap)));
+      for (let i = 0; i < count; i++) {
+        const v = waveHistory[waveHistory.length - count + i];
+        const bh = Math.max(3, v * (h - 4));
+        const x = i * (barW + gap) + 2;
+        const y = (h - bh) / 2;
+        ctx.fillStyle = active ? (v > 0.4 ? "#34d399" : "#38bdf8") : "rgba(148,163,184,0.35)";
+        ctx.beginPath();
+        ctx.roundRect(x, y, barW, bh, 2);
+        ctx.fill();
+      }
     }
 
     async function refreshDevices(selectedName) {
       const data = await api("/api/devices");
       const sel = document.getElementById("deviceSelect");
+      const cur = selectedName !== undefined ? selectedName : sel.value;
       sel.innerHTML = `<option value="">自动选择 VB-Cable (CABLE Input)</option>`;
-      for (const d of data.devices) {
-        const opt = document.createElement("option");
-        opt.value = d.name;
-        opt.textContent = `${d.name} [${d.hostapi} · ${d.samplerate}Hz]${d.is_vbcable ? " ★推荐" : ""}`;
-        if (selectedName && d.name === selectedName) opt.selected = true;
-        sel.appendChild(opt);
+      for (const d of (data.devices || [])) {
+        const o = document.createElement("option");
+        o.value = d.name;
+        o.textContent = `${d.name} [${d.hostapi}, ${d.samplerate}Hz]`;
+        if (d.name === cur) o.selected = true;
+        sel.appendChild(o);
       }
     }
 
@@ -563,36 +828,141 @@
         const active = cfg.ime_preset === p.id;
         if (active) activeTip = p.tip;
         const div = document.createElement("div");
-        div.className = "ime-card" + (active ? " active" : "");
+        div.className = "ime-item" + (active ? " active" : "");
+        const modeTxt = p.mode === "hold" ? "按住说话" : (p.mode === "toggle" ? "点按切换" : "仅推流");
+        div.innerHTML = `<div class="ime-name">${p.name}</div><div class="ime-meta">热键: ${p.hotkey || "无"} · ${modeTxt}</div>`;
         div.onclick = () => saveCfg({ ime_preset: p.id });
-        const hk = p.id === "custom" ? cfg.custom_hotkey : (p.hotkey || "无热键");
-        div.innerHTML = `<div class="ime-name">${p.name}</div><div class="ime-hk">热键: ${hk}</div>`;
         grid.appendChild(div);
       }
-      document.getElementById("imeTip").textContent = activeTip;
+      document.getElementById("imeTip").textContent = activeTip || "请选择你常用的语音输入法。";
       const crow = document.getElementById("customRow");
+      crow.style.display = cfg.ime_preset === "custom" ? "flex" : "none";
       if (cfg.ime_preset === "custom") {
-        crow.style.display = "flex";
-        document.getElementById("customHotkey").value = cfg.custom_hotkey || "";
+        document.getElementById("customHotkey").value = cfg.custom_hotkey || "ralt";
         document.getElementById("customMode").value = cfg.custom_mode || "hold";
-      } else {
-        crow.style.display = "none";
       }
     }
 
-    function renderKeyTable(keys, bindings) {
-      const tb = document.getElementById("keyTableBody");
-      tb.innerHTML = "";
-      for (const k of keys) {
-        const tr = document.createElement("tr");
-        const val = (bindings && bindings[k.code]) || "";
-        tr.innerHTML = `
-          <td><strong>${k.name}</strong></td>
-          <td style="color:var(--muted); font-family:monospace;">${k.code}</td>
-          <td><input type="text" data-key-code="${k.code}" value="${val}" placeholder="留空不映射" style="width:190px;" /></td>
-        `;
-        tb.appendChild(tr);
+    function getActionLabel(actionId) {
+      if (!currentStatus) return actionId;
+      if (!actionId || actionId === "none") return "系统默认";
+      if (actionId === "voice_ptt") return "按住说话 (核心)";
+      if (actionId.startsWith("custom:")) return "自定义: " + actionId.slice(7);
+      const hit = (currentStatus.action_catalog || []).find(a => a.id === actionId);
+      return hit ? hit.label.split(" ")[0] : actionId;
+    }
+
+    function selectButton(btnId) {
+      selectedBtnId = btnId;
+      document.querySelectorAll(".rbtn").forEach(b => b.classList.toggle("selected", b.dataset.btn === btnId));
+      document.querySelectorAll(".ks-pill").forEach(p => p.classList.toggle("selected", p.dataset.btn === btnId));
+      renderSelectedButtonPanel();
+    }
+
+    function renderSelectedButtonPanel() {
+      if (!currentStatus) return;
+      const btn = (currentStatus.remote_buttons || []).find(b => b.id === selectedBtnId);
+      if (!btn) return;
+      const codes = currentStatus.config.button_codes || {};
+      const actions = currentStatus.config.button_actions || {};
+      const curCode = codes[btn.id] || btn.default_code;
+      const curAct = btn.locked ? "voice_ptt" : (actions[btn.id] || "none");
+
+      document.getElementById("selBtnTitle").textContent = btn.name;
+      document.getElementById("selBtnCode").textContent = curCode;
+      document.getElementById("selBtnDesc").textContent = btn.desc;
+
+      const area = document.getElementById("selActionArea");
+      if (btn.locked) {
+        area.style.display = "none";
+        return;
       }
+      area.style.display = "block";
+
+      const sel = document.getElementById("selActionSelect");
+      sel.innerHTML = "";
+      const groups = {};
+      for (const a of (currentStatus.action_catalog || [])) {
+        (groups[a.group] = groups[a.group] || []).push(a);
+      }
+      for (const [gname, items] of Object.entries(groups)) {
+        const og = document.createElement("optgroup");
+        og.label = gname;
+        for (const it of items) {
+          const op = document.createElement("option");
+          op.value = it.id;
+          op.textContent = it.label;
+          if (curAct === it.id) op.selected = true;
+          og.appendChild(op);
+        }
+        sel.appendChild(og);
+      }
+      const customOp = document.createElement("option");
+      customOp.value = "__custom__";
+      customOp.textContent = "自定义快捷键组合...";
+      const isCustom = curAct.startsWith("custom:");
+      if (isCustom) customOp.selected = true;
+      sel.appendChild(customOp);
+
+      const crow = document.getElementById("customActionRow");
+      crow.style.display = isCustom ? "flex" : "none";
+      if (isCustom) document.getElementById("customActionInput").value = curAct.slice(7);
+
+      const learnBtn = document.getElementById("btnLearnKey");
+      if (currentStatus.learning_button_id === btn.id) {
+        learnBtn.textContent = "等待按下遥控器... (点此取消)";
+        learnBtn.className = "btn btn-danger";
+      } else {
+        learnBtn.textContent = "按遥控器校准键码";
+        learnBtn.className = "btn btn-soft";
+      }
+    }
+
+    function renderKeySummary() {
+      if (!currentStatus) return;
+      const grid = document.getElementById("keySummaryGrid");
+      grid.innerHTML = "";
+      const actions = currentStatus.config.button_actions || {};
+      for (const b of (currentStatus.remote_buttons || [])) {
+        if (b.locked) continue;
+        const div = document.createElement("div");
+        div.className = "ks-pill" + (b.id === selectedBtnId ? " selected" : "");
+        div.dataset.btn = b.id;
+        div.onclick = () => selectButton(b.id);
+        div.innerHTML = `<span class="ks-name">${b.name}</span><span class="ks-act">${getActionLabel(actions[b.id])}</span>`;
+        grid.appendChild(div);
+      }
+    }
+
+    async function onSelectActionChange() {
+      const val = document.getElementById("selActionSelect").value;
+      if (val === "__custom__") {
+        document.getElementById("customActionRow").style.display = "flex";
+        return;
+      }
+      document.getElementById("customActionRow").style.display = "none";
+      const actions = Object.assign({}, (currentStatus.config.button_actions || {}));
+      actions[selectedBtnId] = val;
+      await saveCfg({ button_actions: actions });
+      renderKeySummary();
+      showToast("已更新按键功能");
+    }
+
+    async function saveCustomButtonAction() {
+      const hk = document.getElementById("customActionInput").value.trim();
+      if (!hk) return;
+      const actions = Object.assign({}, (currentStatus.config.button_actions || {}));
+      actions[selectedBtnId] = "custom:" + hk;
+      await saveCfg({ button_actions: actions });
+      renderKeySummary();
+      showToast("已保存自定义快捷键：" + hk);
+    }
+
+    async function toggleLearnKey() {
+      const isLearning = currentStatus && currentStatus.learning_button_id === selectedBtnId;
+      await post("/api/keys/learn", { button_id: isLearning ? "" : selectedBtnId });
+      if (!isLearning) showToast("请现在按一下遥控器上对应的实体按键...");
+      poll(false);
     }
 
     async function saveCfg(patch) {
@@ -606,21 +976,14 @@
         custom_hotkey: document.getElementById("customHotkey").value.trim(),
         custom_mode: document.getElementById("customMode").value,
       });
-    }
-
-    async function saveKeyBindings() {
-      const bindings = {};
-      document.querySelectorAll("input[data-key-code]").forEach(inp => {
-        bindings[inp.dataset.keyCode] = inp.value.trim();
-      });
-      await saveCfg({ key_bindings: bindings });
-      alert("按键映射已保存！");
+      showToast("已保存自定义输入法热键");
     }
 
     async function applyAiPreset() {
       await post("/api/keys/preset-ai");
       initDone = false;
       poll(false);
+      showToast("已套用 AI 助手推荐按键布局！");
     }
 
     async function toggleService() {
@@ -629,11 +992,20 @@
       poll(false);
     }
 
+    async function createShortcut() {
+      const r = await post("/api/setup/desktop-shortcut");
+      if (r.ok) showToast("已创建桌面快捷方式「当贝无线麦」！");
+      else showToast("创建桌面快捷方式失败");
+      poll(true);
+    }
+
     async function toggleStartup(checked) {
       const r = await post("/api/setup/startup", { enabled: checked });
       if (!r.ok) {
         alert("设置开机自启失败，请确认程序以管理员权限运行。");
         document.getElementById("chkStartup").checked = !checked;
+      } else {
+        showToast(checked ? "已开启静默开机自启" : "已关闭开机自启");
       }
       poll(true);
     }
@@ -658,7 +1030,7 @@
     async function startTest() {
       await post("/api/test/start");
       wasTesting = true;
-      document.getElementById("testDesc").textContent = "等待按下当贝语音键说 3 秒话，松手后自动生成试听...";
+      document.getElementById("testDesc").textContent = "等待按住当贝语音键说 3 秒话，松手后自动生成试听...";
       poll(false);
     }
 
@@ -667,6 +1039,23 @@
         const s = await api("/api/status" + (force ? "?force=1" : ""));
         currentStatus = s;
         const d = s.diagnostics;
+
+        // Toast from backend (e.g. IME switched by Side Red button or key learned)
+        if (s.toast && s.toast.message && s.toast.at > lastToastAt) {
+          lastToastAt = s.toast.at;
+          showToast(s.toast.message);
+          renderSelectedButtonPanel();
+          renderKeySummary();
+        }
+
+        // Live wave animation
+        drawWave(s.level, s.voice_active);
+
+        // Hero Banner
+        const presetObj = (s.ime_presets || []).find(p => p.id === s.config.ime_preset);
+        const presetName = presetObj ? presetObj.name : s.config.ime_preset;
+        document.getElementById("heroState").textContent = !s.running ? "已停止" : (s.voice_active ? "● 正在语音输入" : "● 运行中 · 待机");
+        document.getElementById("heroSub").textContent = `当前输入法：${presetName} · 增益 +${Number(s.config.gain_db).toFixed(0)} dB · 40ms 实时流`;
 
         // Step 1
         setBadge("stRemote", d.remote.found ? (d.remote.connected ? "已连接" : "已配对") : "未配对", d.remote.found ? "badge-ok" : "badge-err");
@@ -682,38 +1071,40 @@
         btn.className = "btn " + (s.running ? "btn-danger" : "btn-primary");
         document.getElementById("sideDot").className = "sidebar-bottom" + (connOk ? " ok" : "");
 
-        // Step 3
+        // Step 3 & Live Remote Highlight
         if (s.last_key && s.last_key.name) {
           setBadge("stKey", s.last_key.name, "badge-ok");
           document.getElementById("num3").className = "step-num done";
+          setBadge("liveKeyBadge", `最近按键：${s.last_key.name} (${s.last_key.code})`, "badge-ok");
+          if (s.last_key.at > lastHitAt && s.last_key.id) {
+            lastHitAt = s.last_key.at;
+            const rEl = document.querySelector(`.rbtn[data-btn="${s.last_key.id}"]`);
+            if (rEl) {
+              rEl.classList.add("live-hit");
+              setTimeout(() => rEl.classList.remove("live-hit"), 450);
+            }
+          }
         } else {
-          setBadge("stKey", s.config.swallow_f5 ? "F5防刷新已开" : "就绪", "badge-ok");
+          setBadge("stKey", s.config.swallow_f5 ? "F5防刷新已开" : "就绪", "badge-info");
           document.getElementById("num3").className = "step-num done";
         }
 
-        // Step 4
+        // Step 4 & Shortcut
         setBadge("stVbc", d.vbcable_ready ? "已就绪" : "请安装 VB-Cable", d.vbcable_ready ? "badge-ok" : "badge-warn");
         document.getElementById("num4").className = "step-num" + (d.vbcable_ready ? " done" : "");
+        setBadge("stShortcut", d.desktop_shortcut_exists ? "已创建" : "未创建", d.desktop_shortcut_exists ? "badge-ok" : "badge-warn");
 
-        // Meter & bottom status
-        document.getElementById("meterFill").style.width = `${Math.round(s.level * 100)}%`;
+        // Bottom bar
         document.getElementById("frameStats").textContent = `语音帧: ${s.stats.voice_frames} | 按键: ${s.stats.key_reports}`;
-        if (!s.running) setBadge("voiceState", "服务未启动", "badge-warn");
-        else if (s.voice_active) setBadge("voiceState", s.test_mode ? "录音测试中..." : "语音输入中...", "badge-ok");
-        else if (s.test_mode) setBadge("voiceState", "等待按语音键", "badge-warn");
-        else setBadge("voiceState", "运行中 · 待机", "badge-ok");
-
-        // Bottom hint
         const hint = document.getElementById("statusHint");
         if (s.error) hint.textContent = "• 错误: " + s.error;
         else if (!d.etw_full_enabled) hint.textContent = "• 请先点击第 2 步「开启完整包」并重启一次电脑。";
-        else if (!d.vbcable_ready) hint.textContent = "• 可直接测试话筒；如需对接输入法请安装 VB-Cable 虚拟声卡。";
+        else if (!d.vbcable_ready) hint.textContent = "• 请安装 VB-Cable 并将 CABLE Output 设为 1 通道 16 位 48000 Hz。";
         else hint.textContent = "• 一切就绪，按住当贝遥控器语音键即可说话上屏。";
 
         document.getElementById("statusVer").textContent = "v" + s.app_version;
         document.getElementById("aboutVer").textContent = `v${s.app_version} · MIT 开源协议`;
 
-        // Sync controls once or on preset change
         if (!initDone) {
           initDone = true;
           await refreshDevices(s.config.output_device);
@@ -728,11 +1119,14 @@
           document.getElementById("timeoutLabel").textContent = s.config.voice_stop_timeout_ms + " ms";
           document.getElementById("imeModeOverride").value = s.config.ime_mode_override || "auto";
           renderImeGrid(s.ime_presets, s.config);
-          renderKeyTable(s.dangbei_keys, s.config.key_bindings);
-        } else if (window._lastPreset !== s.config.ime_preset) {
-          renderImeGrid(s.ime_presets, s.config);
+          renderKeySummary();
+          selectButton(selectedBtnId);
+        } else {
+          if (window._lastPreset !== s.config.ime_preset) renderImeGrid(s.ime_presets, s.config);
+          if (window._lastLearning !== s.learning_button_id) renderSelectedButtonPanel();
         }
         window._lastPreset = s.config.ime_preset;
+        window._lastLearning = s.learning_button_id;
 
         if (wasTesting && !s.test_mode && s.has_test_wav) {
           wasTesting = false;
@@ -746,7 +1140,7 @@
     }
 
     poll(true);
-    setInterval(() => poll(false), 300);
+    setInterval(() => poll(false), 260);
   </script>
 </body>
 </html>

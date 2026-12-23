@@ -13,13 +13,20 @@ from src.audio_sink import VirtualMicSink
 from src.config import APP_VERSION, PROJECT_ROOT, load_config, save_config
 from src.etw_hci import BthEtwSniffer
 from src.hbg_decoder import StreamingHbgDecoder
-from src.ime_profiles import IME_PRESETS, HotkeyController, tap_hotkey
-from src.key_mapper import AI_CODING_PRESET_BINDINGS, DANGBEI_KEYS, F5SwallowHook
+from src.ime_profiles import IME_PRESETS, HotkeyController
+from src.key_mapper import (
+    ACTION_CATALOG,
+    AI_CODING_PRESET_BINDINGS,
+    DEFAULT_BUTTON_CODES,
+    REMOTE_BUTTONS,
+    F5SwallowHook,
+    execute_action,
+)
 from src.setup_helper import run_diagnostics
 
 TEST_WAV_PATH = PROJECT_ROOT / "last_test.wav"
-KEY_NAME_MAP = {k["code"]: k["name"] for k in DANGBEI_KEYS}
-KEY_NAME_MAP["0x3e"] = "语音键 (F5)"
+BUTTON_NAME_MAP = {b["id"]: b["name"] for b in REMOTE_BUTTONS}
+IME_CYCLE_ORDER = ["wetype", "doubao", "win_dictation"]
 
 
 class DangbeiMicBridge:
@@ -49,10 +56,14 @@ class DangbeiMicBridge:
         self._event_log = deque(maxlen=60)
         self._session_frames = 0
 
-        # Last received key info for UI feedback
+        # Last received key info for UI feedback + interactive key learning
         self._last_key_code = ""
+        self._last_key_id = ""
         self._last_key_name = ""
         self._last_key_at = 0.0
+        self._learning_button_id: Optional[str] = None
+        self._toast_message = ""
+        self._toast_at = 0.0
 
         # Test recording state
         self._test_mode = False
@@ -99,8 +110,25 @@ class DangbeiMicBridge:
     def apply_ai_key_preset(self) -> Dict:
         return self.update_config({
             "ai_key_mapping_enabled": True,
-            "key_bindings": dict(AI_CODING_PRESET_BINDINGS),
+            "button_actions": dict(AI_CODING_PRESET_BINDINGS),
         })
+
+    def start_learn_button(self, button_id: Optional[str]) -> Dict:
+        self._learning_button_id = button_id or None
+        return {"ok": True, "learning_button_id": self._learning_button_id}
+
+    def _cycle_ime_preset(self):
+        cur = self.config.get("ime_preset", "wetype")
+        try:
+            idx = IME_CYCLE_ORDER.index(cur)
+            nxt = IME_CYCLE_ORDER[(idx + 1) % len(IME_CYCLE_ORDER)]
+        except ValueError:
+            nxt = IME_CYCLE_ORDER[0]
+        self.update_config({"ime_preset": nxt})
+        name = IME_PRESETS.get(nxt, {}).get("name", nxt)
+        self._toast_message = f"已切换语音输入法：{name}"
+        self._toast_at = time.time()
+        self._log_event("switch_ime", name)
 
     def start(self) -> Dict:
         with self._lock:
@@ -115,6 +143,8 @@ class DangbeiMicBridge:
             self.sniffer = BthEtwSniffer(
                 on_voice_frame=self._on_voice_frame,
                 on_key_report=self._on_key_report,
+                on_consumer_report=self._on_consumer_report,
+                on_raw_notify=self._on_raw_notify,
                 on_truncated=self._on_truncated,
             )
             try:
@@ -159,21 +189,66 @@ class DangbeiMicBridge:
     def _on_truncated(self):
         self._truncated_warning = True
 
+    def _handle_remote_code(self, code_str: str):
+        now = time.time()
+        # Learning mode: bind the pressed remote code to the selected button
+        if self._learning_button_id and code_str != "kbd:0x3e":
+            btn_id = self._learning_button_id
+            self._learning_button_id = None
+            codes = dict(DEFAULT_BUTTON_CODES)
+            codes.update(self.config.get("button_codes", {}))
+            codes[btn_id] = code_str
+            self.update_config({"button_codes": codes})
+            btn_name = BUTTON_NAME_MAP.get(btn_id, btn_id)
+            self._last_key_code = code_str
+            self._last_key_id = btn_id
+            self._last_key_name = f"{btn_name} (已绑定 {code_str})"
+            self._last_key_at = now
+            self._toast_message = f"已成功学习「{btn_name}」的键码：{code_str}"
+            self._toast_at = now
+            return
+
+        # Reverse lookup button_id from button_codes
+        codes = dict(DEFAULT_BUTTON_CODES)
+        codes.update(self.config.get("button_codes", {}))
+        btn_id = ""
+        for bid, bcode in codes.items():
+            if bcode.lower() == code_str.lower():
+                btn_id = bid
+                break
+
+        self._last_key_code = code_str
+        self._last_key_id = btn_id
+        self._last_key_name = BUTTON_NAME_MAP.get(btn_id, f"按键 {code_str}")
+        self._last_key_at = now
+
+        if self.config.get("ai_key_mapping_enabled") and btn_id and btn_id != "voice":
+            action_id = self.config.get("button_actions", {}).get(btn_id, "none")
+            if action_id and action_id != "none":
+                threading.Thread(
+                    target=execute_action,
+                    args=(action_id, self._cycle_ime_preset),
+                    daemon=True,
+                ).start()
+
     def _on_key_report(self, report8: bytes):
         if len(report8) < 3:
             return
         code = report8[2]
         if code == 0x00:
             return
-        key_hex = f"0x{code:02x}"
-        self._last_key_code = key_hex
-        self._last_key_name = KEY_NAME_MAP.get(key_hex, f"按键 {key_hex}")
-        self._last_key_at = time.time()
+        self._handle_remote_code(f"kbd:0x{code:02x}")
 
-        if self.config.get("ai_key_mapping_enabled") and code != 0x3E:
-            mapped = self.config.get("key_bindings", {}).get(key_hex)
-            if mapped:
-                threading.Thread(target=tap_hotkey, args=(mapped,), daemon=True).start()
+    def _on_consumer_report(self, report6: bytes):
+        if len(report6) < 2:
+            return
+        usage = int.from_bytes(report6[0:2], "little")
+        if usage == 0:
+            return
+        self._handle_remote_code(f"cc:0x{usage:04x}")
+
+    def _on_raw_notify(self, handle: int, payload: bytes):
+        self._handle_remote_code(f"h{handle:04x}:{payload[:4].hex()}")
 
     def _on_f5_down(self):
         with self._voice_lock:
@@ -266,14 +341,18 @@ class DangbeiMicBridge:
             "active_sink": self.sink.active_device_info,
             "last_key": {
                 "code": self._last_key_code,
+                "id": self._last_key_id,
                 "name": self._last_key_name,
                 "at": self._last_key_at,
             },
+            "learning_button_id": self._learning_button_id,
+            "toast": {"message": self._toast_message, "at": self._toast_at},
             "stats": stats,
             "diagnostics": diag,
             "config": self.config,
             "active_hotkey": {"hotkey": self.hotkeys.hotkey, "mode": self.hotkeys.mode},
             "recent_events": list(self._event_log)[-20:],
             "ime_presets": list(IME_PRESETS.values()),
-            "dangbei_keys": DANGBEI_KEYS,
+            "remote_buttons": REMOTE_BUTTONS,
+            "action_catalog": ACTION_CATALOG,
         }

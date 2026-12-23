@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from typing import Dict
 
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.2.0"
 
 if getattr(sys, "frozen", False):
     RESOURCE_ROOT = Path(sys._MEIPASS)
@@ -26,16 +26,37 @@ DEFAULT_CONFIG: Dict = {
     "hide_to_tray_on_close": True,
     "swallow_f5": True,
     "voice_stop_timeout_ms": 300,
-    "ai_key_mapping_enabled": False,
-    "key_bindings": {
-        "0x52": "",
-        "0x51": "",
-        "0x50": "",
-        "0x4f": "",
-        "0x28": "enter",
-        "0x29": "esc",
-        "0x4a": "",
-        "0x65": "",
+    "ai_key_mapping_enabled": True,
+    "button_actions": {
+        "power": "screen_toggle",
+        "up": "scroll_up",
+        "down": "scroll_down",
+        "left": "app_prev",
+        "right": "app_next",
+        "ok": "send",
+        "back": "esc",
+        "home": "task_view",
+        "menu": "paste",
+        "vol_up": "none",
+        "vol_down": "none",
+        "side_red": "switch_ime",
+        "side_white": "undo",
+    },
+    "button_codes": {
+        "power": "cc:0x0030",
+        "voice": "kbd:0x3e",
+        "up": "kbd:0x52",
+        "down": "kbd:0x51",
+        "left": "kbd:0x50",
+        "right": "kbd:0x4f",
+        "ok": "kbd:0x28",
+        "back": "cc:0x0224",
+        "home": "cc:0x0223",
+        "menu": "cc:0x0040",
+        "vol_up": "cc:0x00e9",
+        "vol_down": "cc:0x00ea",
+        "side_red": "kbd:0x65",
+        "side_white": "kbd:0x4a",
     },
     "port": 18765,
 }

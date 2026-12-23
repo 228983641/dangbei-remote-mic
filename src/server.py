@@ -10,6 +10,7 @@ from src.audio_sink import list_output_devices
 from src.bridge import TEST_WAV_PATH, DangbeiMicBridge
 from src.config import RESOURCE_ROOT
 from src.setup_helper import (
+    create_desktop_shortcut,
     open_bluetooth_settings,
     open_sound_settings,
     set_etw_sensitive_flag,
@@ -87,6 +88,14 @@ def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int =
             if path == "/api/keys/preset-ai":
                 updated = bridge.apply_ai_key_preset()
                 self._send_json({"ok": True, "config": updated})
+                return
+            if path == "/api/keys/learn":
+                btn_id = body.get("button_id")
+                self._send_json(bridge.start_learn_button(btn_id))
+                return
+            if path == "/api/setup/desktop-shortcut":
+                ok = create_desktop_shortcut()
+                self._send_json({"ok": ok})
                 return
             if path == "/api/setup/etw":
                 enabled = bool(body.get("enabled", True))

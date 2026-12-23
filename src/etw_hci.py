@@ -238,6 +238,10 @@ advapi32.CloseTrace.restype = wt.ULONG
 DANGBEI_VOICE_NEEDLE = bytes.fromhex("3f0004001b3300")
 # L2CAP len=11 (0x000B), CID=0x0004 (ATT), ATT Notify (0x1B), handle=0x002F (Keyboard 8B)
 DANGBEI_KBD_NEEDLE = bytes.fromhex("0b0004001b2f00")
+# L2CAP len=9 (0x0009), CID=0x0004 (ATT), ATT Notify (0x1B), handle=0x003A (Consumer Control 6B)
+DANGBEI_CC_NEEDLE = bytes.fromhex("090004001b3a00")
+# Generic ATT Notify marker: CID=0x0004 + opcode=0x1B
+ATT_NOTIFY_MARKER = bytes.fromhex("04001b")
 
 
 def _alloc_props(session_name: str):
@@ -266,11 +270,15 @@ class BthEtwSniffer:
         session_name: str = "DangbeiRemoteMicETW",
         on_voice_frame: Optional[Callable[[bytes], None]] = None,
         on_key_report: Optional[Callable[[bytes], None]] = None,
+        on_consumer_report: Optional[Callable[[bytes], None]] = None,
+        on_raw_notify: Optional[Callable[[int, bytes], None]] = None,
         on_truncated: Optional[Callable[[], None]] = None,
     ):
         self.session_name = session_name
         self.on_voice_frame = on_voice_frame
         self.on_key_report = on_key_report
+        self.on_consumer_report = on_consumer_report
+        self.on_raw_notify = on_raw_notify
         self.on_truncated = on_truncated
         self._session_handle = ctypes.c_uint64(0)
         self._trace_handle = ctypes.c_uint64(INVALID_PROCESSTRACE_HANDLE)
@@ -358,12 +366,33 @@ class BthEtwSniffer:
                         self.on_truncated()
                 return
 
-            # Keyboard 8B HID report check (e.g. F5 = 0x3E)
+            # Keyboard 8B HID report check (handle 0x002F, e.g. F5 = 0x3E, Up/Down/Left/Right/OK)
             kidx = raw.find(DANGBEI_KBD_NEEDLE)
             if kidx >= 0 and ulen >= kidx + 7 + 8:
                 self.stats["key_reports"] += 1
                 if self.on_key_report:
                     self.on_key_report(raw[kidx + 7:kidx + 15])
+                return
+
+            # Consumer Control 6B HID report check (handle 0x003A, e.g. Home/Back/Vol/Power/Side)
+            cidx = raw.find(DANGBEI_CC_NEEDLE)
+            if cidx >= 0 and ulen >= cidx + 7 + 6:
+                self.stats["key_reports"] += 1
+                if self.on_consumer_report:
+                    self.on_consumer_report(raw[cidx + 7:cidx + 13])
+                return
+
+            # Fallback: capture any other short ATT Notify handle (for vendor side buttons)
+            midx = raw.find(ATT_NOTIFY_MARKER)
+            if midx >= 2 and ulen >= midx + 6:
+                l2len = int.from_bytes(raw[midx - 2:midx], "little")
+                hnd = int.from_bytes(raw[midx + 3:midx + 5], "little")
+                plen = l2len - 3
+                if 1 <= plen <= 20 and hnd not in (0x002F, 0x0033, 0x003A) and ulen >= midx + 5 + plen:
+                    payload = raw[midx + 5:midx + 5 + plen]
+                    if any(payload) and self.on_raw_notify:
+                        self.stats["key_reports"] += 1
+                        self.on_raw_notify(hnd, payload)
 
         @BUFFER_CALLBACK
         def _on_buffer(_logfile):

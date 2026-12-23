@@ -1,14 +1,18 @@
 """
-Low-level Windows keyboard hook (WH_KEYBOARD_LL) for:
-1. Swallowing F5 (0x74) when Dangbei voice key is held so browsers/IDEs don't accidentally refresh!
-2. Mapping physical Dangbei remote keys (via ETW HID report 0x002F) to custom shortcuts / AI actions.
+Low-level Windows keyboard hook (WH_KEYBOARD_LL) + Rich Dangbei Remote Action Engine:
+1. Swallows F5 (0x74) when Dangbei voice key is held so browsers/IDEs don't accidentally refresh.
+2. Maps ALL 14 physical buttons on the Dangbei remote (front + right-edge red/white side keys)
+   to high-level Windows / AI actions (Send, App Switch, Scroll Chat, Task View, Screen Off/On,
+   Switch Voice IME, Undo, Screenshot, Boss Key, or any custom hotkey).
 """
 
 import ctypes
 import ctypes.wintypes as wt
 import threading
 import time
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional
+
+from src.ime_profiles import tap_hotkey
 
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
@@ -20,6 +24,12 @@ WM_SYSKEYDOWN = 0x0104
 WM_SYSKEYUP = 0x0105
 VK_F5 = 0x74
 LLKHF_INJECTED = 0x10
+
+HWND_BROADCAST = 0xFFFF
+WM_SYSCOMMAND = 0x0112
+SC_MONITORPOWER = 0xF170
+MOUSEEVENTF_MOVE = 0x0001
+MOUSEEVENTF_WHEEL = 0x0800
 
 
 class KBDLLHOOKSTRUCT(ctypes.Structure):
@@ -42,28 +52,148 @@ user32.UnhookWindowsHookEx.restype = wt.BOOL
 user32.PostThreadMessageW.argtypes = [wt.DWORD, wt.UINT, wt.WPARAM, wt.LPARAM]
 user32.PostThreadMessageW.restype = wt.BOOL
 
-# Known Dangbei HID Keyboard usage codes (from handle 0x002F report[2])
-DANGBEI_KEYS = [
-    {"code": "0x52", "name": "方向上 (Up)", "default": ""},
-    {"code": "0x51", "name": "方向下 (Down)", "default": ""},
-    {"code": "0x50", "name": "方向左 (Left)", "default": ""},
-    {"code": "0x4f", "name": "方向右 (Right)", "default": ""},
-    {"code": "0x28", "name": "确认键 (OK)", "default": "enter"},
-    {"code": "0x29", "name": "返回键 (Back)", "default": "esc"},
-    {"code": "0x4a", "name": "主页键 (Home)", "default": ""},
-    {"code": "0x65", "name": "菜单键 (Menu)", "default": ""},
+# All physical buttons on the white Dangbei HBG RC remote (front + 2 side buttons)
+REMOTE_BUTTONS: List[Dict] = [
+    {"id": "power",      "name": "电源键",     "default_code": "cc:0x0030",  "default_action": "screen_toggle", "desc": "顶部红色圆键：按一下息屏，再按一下开屏"},
+    {"id": "voice",      "name": "语音键",     "default_code": "kbd:0x3e",   "default_action": "voice_ptt",     "desc": "内置语音麦克风主按键（按住说话、松手上屏）", "locked": True},
+    {"id": "up",         "name": "方向上",     "default_code": "kbd:0x52",   "default_action": "scroll_up",     "desc": "圆环上键：默认对话向上滚动"},
+    {"id": "down",       "name": "方向下",     "default_code": "kbd:0x51",   "default_action": "scroll_down",   "desc": "圆环下键：默认对话向下滚动"},
+    {"id": "left",       "name": "方向左",     "default_code": "kbd:0x50",   "default_action": "app_prev",      "desc": "圆环左键：默认切换到上一个软件"},
+    {"id": "right",      "name": "方向右",     "default_code": "kbd:0x4f",   "default_action": "app_next",      "desc": "圆环右键：默认切换到下一个软件"},
+    {"id": "ok",         "name": "OK 确认键",  "default_code": "kbd:0x28",   "default_action": "send",          "desc": "圆环中心键：默认发送消息 (Enter)"},
+    {"id": "back",       "name": "返回键",     "default_code": "cc:0x0224",  "default_action": "esc",           "desc": "方向环下方弧形键：默认返回/取消 (Esc)"},
+    {"id": "home",       "name": "主页键",     "default_code": "cc:0x0223",  "default_action": "task_view",     "desc": "左下房子键：默认打开 Windows 任务台 (Win+Tab)"},
+    {"id": "menu",       "name": "菜单键 ☰",   "default_code": "cc:0x0040",  "default_action": "paste",         "desc": "右下三横菜单键：默认粘贴 (Ctrl+V)"},
+    {"id": "vol_up",     "name": "音量 +",     "default_code": "cc:0x00e9",  "default_action": "none",          "desc": "音量加键：默认保持系统音量调节"},
+    {"id": "vol_down",   "name": "音量 -",     "default_code": "cc:0x00ea",  "default_action": "none",          "desc": "音量减键：默认保持系统音量调节"},
+    {"id": "side_red",   "name": "侧边红键",   "default_code": "kbd:0x65",   "default_action": "switch_ime",    "desc": "右侧上方红色魔法键：推荐一键切换语音输入法（微信↔豆包↔Win+H）"},
+    {"id": "side_white", "name": "侧边白键",   "default_code": "kbd:0x4a",   "default_action": "undo",          "desc": "右侧下方白色对焦键：推荐撤销重说 (Ctrl+Z) 或新建对话"},
 ]
 
-AI_CODING_PRESET_BINDINGS = {
-    "0x52": "pgup",
-    "0x51": "pgdn",
-    "0x50": "lctrl+z",
-    "0x4f": "tab",
-    "0x28": "enter",
-    "0x29": "esc",
-    "0x4a": "lalt+tab",
-    "0x65": "lctrl+v",
+# Legacy alias for compatibility
+DANGBEI_KEYS = [
+    {"code": b["default_code"], "name": b["name"], "id": b["id"], "default": b["default_action"]}
+    for b in REMOTE_BUTTONS if not b.get("locked")
+]
+
+# High-level action catalog for dropdown & visual remote editor
+ACTION_CATALOG: List[Dict] = [
+    {"id": "none",             "label": "保持系统默认（不映射）",       "group": "基础"},
+    {"id": "send",             "label": "发送消息 (Enter)",             "group": "AI 对话"},
+    {"id": "scroll_up",        "label": "对话向上滚动 (滚轮上)",        "group": "AI 对话"},
+    {"id": "scroll_down",      "label": "对话向下滚动 (滚轮下)",        "group": "AI 对话"},
+    {"id": "pgup",             "label": "向上翻页 (PageUp)",            "group": "AI 对话"},
+    {"id": "pgdn",             "label": "向下翻页 (PageDown)",          "group": "AI 对话"},
+    {"id": "new_chat",         "label": "新建对话 (Ctrl+N)",            "group": "AI 对话"},
+    {"id": "switch_ime",       "label": "一键切换语音输入法",           "group": "AI 对话"},
+    {"id": "undo",             "label": "撤销重说 (Ctrl+Z)",            "group": "编辑"},
+    {"id": "copy",             "label": "复制 (Ctrl+C)",                "group": "编辑"},
+    {"id": "paste",            "label": "粘贴 (Ctrl+V)",                "group": "编辑"},
+    {"id": "esc",              "label": "返回 / 取消 (Esc)",            "group": "编辑"},
+    {"id": "app_next",         "label": "切换下一个软件 (Alt+Tab)",     "group": "窗口与系统"},
+    {"id": "app_prev",         "label": "切换上一个软件 (Alt+Shift+Tab)","group": "窗口与系统"},
+    {"id": "task_view",        "label": "打开任务台 (Win+Tab)",         "group": "窗口与系统"},
+    {"id": "screen_toggle",    "label": "息屏 / 开屏切换",              "group": "窗口与系统"},
+    {"id": "screenshot",       "label": "区域截图 (Win+Shift+S)",       "group": "窗口与系统"},
+    {"id": "show_desktop",     "label": "老板键 / 返回桌面 (Win+D)",    "group": "窗口与系统"},
+    {"id": "media_play_pause", "label": "播放 / 暂停媒体",              "group": "媒体"},
+]
+
+AI_CODING_PRESET_BINDINGS: Dict[str, str] = {
+    "power": "screen_toggle",
+    "up": "scroll_up",
+    "down": "scroll_down",
+    "left": "app_prev",
+    "right": "app_next",
+    "ok": "send",
+    "back": "esc",
+    "home": "task_view",
+    "menu": "paste",
+    "vol_up": "none",
+    "vol_down": "none",
+    "side_red": "switch_ime",
+    "side_white": "undo",
 }
+
+DEFAULT_BUTTON_CODES: Dict[str, str] = {b["id"]: b["default_code"] for b in REMOTE_BUTTONS}
+
+_screen_is_off = False
+_screen_lock = threading.Lock()
+_last_screen_toggle = 0.0
+
+
+def _mouse_wheel(delta: int):
+    for _ in range(3):
+        user32.mouse_event(MOUSEEVENTF_WHEEL, 0, 0, delta, 0)
+        time.sleep(0.015)
+
+
+def _toggle_screen_power():
+    global _screen_is_off, _last_screen_toggle
+    with _screen_lock:
+        now = time.time()
+        if now - _last_screen_toggle < 0.8:
+            return
+        _last_screen_toggle = now
+        if not _screen_is_off:
+            _screen_is_off = True
+            # Brief delay so key-up doesn't immediately wake monitor
+            time.sleep(0.25)
+            user32.PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2)
+        else:
+            _screen_is_off = False
+            user32.PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, -1)
+            user32.mouse_event(MOUSEEVENTF_MOVE, 1, 0, 0, 0)
+            time.sleep(0.02)
+            user32.mouse_event(MOUSEEVENTF_MOVE, -1, 0, 0, 0)
+
+
+def execute_action(action_id: str, on_switch_ime: Optional[Callable[[], None]] = None):
+    if not action_id or action_id == "none" or action_id == "voice_ptt":
+        return
+    if action_id == "send":
+        tap_hotkey("enter")
+    elif action_id == "app_next":
+        tap_hotkey("lalt+tab")
+    elif action_id == "app_prev":
+        tap_hotkey("lalt+lshift+tab")
+    elif action_id == "scroll_up":
+        _mouse_wheel(120)
+    elif action_id == "scroll_down":
+        _mouse_wheel(-120)
+    elif action_id == "pgup":
+        tap_hotkey("pgup")
+    elif action_id == "pgdn":
+        tap_hotkey("pgdn")
+    elif action_id == "task_view":
+        tap_hotkey("lwin+tab")
+    elif action_id == "screen_toggle":
+        _toggle_screen_power()
+    elif action_id == "switch_ime":
+        if on_switch_ime:
+            on_switch_ime()
+    elif action_id == "esc":
+        tap_hotkey("esc")
+    elif action_id == "undo":
+        tap_hotkey("lctrl+z")
+    elif action_id == "new_chat":
+        tap_hotkey("lctrl+n")
+    elif action_id == "screenshot":
+        tap_hotkey("lwin+lshift+s")
+    elif action_id == "copy":
+        tap_hotkey("lctrl+c")
+    elif action_id == "paste":
+        tap_hotkey("lctrl+v")
+    elif action_id == "show_desktop":
+        tap_hotkey("lwin+d")
+    elif action_id == "media_play_pause":
+        user32.keybd_event(0xB3, 0, 0, 0)
+        time.sleep(0.02)
+        user32.keybd_event(0xB3, 0, 2, 0)
+    elif action_id.startswith("custom:"):
+        tap_hotkey(action_id[7:].strip())
+    else:
+        tap_hotkey(action_id)
 
 
 class F5SwallowHook:

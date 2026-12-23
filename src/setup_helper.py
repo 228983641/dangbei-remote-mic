@@ -114,6 +114,54 @@ def set_startup_enabled(enabled: bool) -> bool:
         return False
 
 
+def get_desktop_shortcut_path() -> str:
+    desktop = os.path.join(os.path.expanduser("~"), "Desktop")
+    return os.path.join(desktop, "当贝无线麦.lnk")
+
+
+def has_desktop_shortcut() -> bool:
+    return os.path.exists(get_desktop_shortcut_path())
+
+
+def create_desktop_shortcut() -> bool:
+    global _diag_cache_ts
+    try:
+        lnk_path = get_desktop_shortcut_path()
+        if getattr(sys, "frozen", False):
+            target = sys.executable
+            args = ""
+            workdir = os.path.dirname(sys.executable)
+            icon = f"{sys.executable},0"
+        else:
+            target = sys.executable
+            args = f'"{os.path.abspath("main.py")}"'
+            workdir = os.path.abspath(".")
+            ico_file = os.path.abspath(os.path.join("assets", "app.ico"))
+            icon = ico_file if os.path.exists(ico_file) else f"{sys.executable},0"
+
+        ps = (
+            f"$ws = New-Object -ComObject WScript.Shell; "
+            f"$sc = $ws.CreateShortcut('{lnk_path}'); "
+            f"$sc.TargetPath = '{target}'; "
+            f"$sc.Arguments = '{args}'; "
+            f"$sc.WorkingDirectory = '{workdir}'; "
+            f"$sc.IconLocation = '{icon}'; "
+            f"$sc.Description = '当贝无线麦 - Dangbei Remote Mic'; "
+            f"$sc.Save()"
+        )
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
+            capture_output=True,
+            text=True,
+            timeout=6,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        _diag_cache_ts = 0.0
+        return r.returncode == 0 and os.path.exists(lnk_path)
+    except Exception:
+        return False
+
+
 def open_bluetooth_settings():
     os.startfile("ms-settings:bluetooth")
 
@@ -164,6 +212,7 @@ def run_diagnostics(force: bool = False) -> Dict:
         "vbcable_name": vbc["name"] if vbc else "",
         "remote": remote,
         "startup_enabled": get_startup_enabled(),
+        "desktop_shortcut_exists": has_desktop_shortcut(),
     }
     _diag_cache_ts = now
     return _diag_cache
