@@ -28,6 +28,12 @@ VK_BROWSER_HOME = 0xAC
 LLKHF_INJECTED = 0x10
 
 HWND_BROADCAST = 0xFFFF
+HWND_TOPMOST = -1
+HWND_NOTOPMOST = -2
+SWP_NOMOVE = 0x0002
+SWP_NOSIZE = 0x0001
+GWL_EXSTYLE = -20
+WS_EX_TOPMOST = 0x00000008
 WM_SYSCOMMAND = 0x0112
 SC_MONITORPOWER = 0xF170
 MOUSEEVENTF_MOVE = 0x0001
@@ -68,8 +74,8 @@ REMOTE_BUTTONS: List[Dict] = [
     {"id": "menu",       "name": "菜单键 ☰",   "default_code": "cc:0x0040",  "default_action": "paste",         "desc": "右下三横菜单键：默认粘贴 (Ctrl+V)"},
     {"id": "vol_up",     "name": "音量 +",     "default_code": "cc:0x00e9",  "default_action": "none",          "desc": "音量加键：默认保持系统音量调节"},
     {"id": "vol_down",   "name": "音量 -",     "default_code": "cc:0x00ea",  "default_action": "none",          "desc": "音量减键：默认保持系统音量调节"},
-    {"id": "side_red",   "name": "侧边红键",   "default_code": "kbd:0x65",   "default_action": "switch_ime",    "desc": "右侧上方红色魔法键：推荐一键切换语音输入法（微信↔豆包↔Win+H）"},
-    {"id": "side_white", "name": "侧边白键",   "default_code": "kbd:0x4a",   "default_action": "undo",          "desc": "右侧下方白色对焦键：推荐撤销重说 (Ctrl+Z) 或新建对话"},
+    {"id": "side_red",   "name": "侧边红键",   "default_code": "kbd:0x65",   "default_action": "toggle_auto_send",    "desc": "右侧上方红色魔法键：推荐「松手自动发送」极速对话开关（也可改切换输入法/置顶/息屏）"},
+    {"id": "side_white", "name": "侧边白键",   "default_code": "kbd:0x4a",   "default_action": "clear_input",         "desc": "右侧下方白色快捷键：推荐「一键清空重说」(Ctrl+A+退格)，也可改窗口置顶/撤销/静音"},
 ]
 
 # Legacy alias for compatibility
@@ -87,7 +93,9 @@ ACTION_CATALOG: List[Dict] = [
     {"id": "pgup",             "label": "向上翻页 (PageUp)",            "group": "AI 对话"},
     {"id": "pgdn",             "label": "向下翻页 (PageDown)",          "group": "AI 对话"},
     {"id": "new_chat",         "label": "新建对话 (Ctrl+N)",            "group": "AI 对话"},
-    {"id": "switch_ime",       "label": "一键切换语音输入法",           "group": "AI 对话"},
+    {"id": "toggle_auto_send", "label": "⚡ 开关「松手自动发送」极速模式", "group": "AI 对话"},
+    {"id": "clear_input",      "label": "🧹 一键清空输入框重说 (Ctrl+A+退格)", "group": "AI 对话"},
+    {"id": "switch_ime",       "label": "🔄 一键切换语音输入法",          "group": "AI 对话"},
     {"id": "undo",             "label": "撤销重说 (Ctrl+Z)",            "group": "编辑"},
     {"id": "copy",             "label": "复制 (Ctrl+C)",                "group": "编辑"},
     {"id": "paste",            "label": "粘贴 (Ctrl+V)",                "group": "编辑"},
@@ -95,11 +103,14 @@ ACTION_CATALOG: List[Dict] = [
     {"id": "smart_app_switch", "label": "智能切软件 (呼出任务台后左右选)", "group": "窗口与系统"},
     {"id": "app_next",         "label": "切换下一个软件 (Alt+Tab)",     "group": "窗口与系统"},
     {"id": "app_prev",         "label": "切换上一个软件 (Alt+Shift+Tab)","group": "窗口与系统"},
-    {"id": "task_view",        "label": "打开任务台 (Win+Tab)",         "group": "窗口与系统"},
-    {"id": "screen_toggle",    "label": "息屏 / 开屏切换",              "group": "窗口与系统"},
-    {"id": "screenshot",       "label": "区域截图 (Win+Shift+S)",       "group": "窗口与系统"},
+    {"id": "task_view",        "label": "打开常驻窗口切换器 (Ctrl+Alt+Tab)", "group": "窗口与系统"},
+    {"id": "win_task_view",    "label": "打开 Windows 任务视图 (Win+Tab)", "group": "窗口与系统"},
+    {"id": "toggle_always_on_top", "label": "📌 当前窗口一键置顶 / 取消置顶", "group": "窗口与系统"},
+    {"id": "screen_toggle",    "label": "🌙 息屏 / 开屏切换",             "group": "窗口与系统"},
+    {"id": "screenshot",       "label": "📸 区域截图 (Win+Shift+S)",      "group": "窗口与系统"},
     {"id": "show_desktop",     "label": "老板键 / 返回桌面 (Win+D)",    "group": "窗口与系统"},
-    {"id": "media_play_pause", "label": "播放 / 暂停媒体",              "group": "媒体"},
+    {"id": "system_mute",      "label": "🔇 系统全局静音 / 取消静音",     "group": "媒体"},
+    {"id": "media_play_pause", "label": "⏯️ 播放 / 暂停媒体",             "group": "媒体"},
 ]
 
 AI_CODING_PRESET_BINDINGS: Dict[str, str] = {
@@ -114,8 +125,8 @@ AI_CODING_PRESET_BINDINGS: Dict[str, str] = {
     "menu": "paste",
     "vol_up": "none",
     "vol_down": "none",
-    "side_red": "switch_ime",
-    "side_white": "undo",
+    "side_red": "toggle_auto_send",
+    "side_white": "clear_input",
 }
 
 DEFAULT_BUTTON_CODES: Dict[str, str] = {b["id"]: b["default_code"] for b in REMOTE_BUTTONS}
@@ -151,7 +162,23 @@ def _toggle_screen_power():
             user32.mouse_event(MOUSEEVENTF_MOVE, -1, 0, 0, 0)
 
 
-def execute_action(action_id: str, on_switch_ime: Optional[Callable[[], None]] = None):
+def _toggle_always_on_top() -> bool:
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return False
+    ex_style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+    is_top = bool(ex_style & WS_EX_TOPMOST)
+    target = HWND_NOTOPMOST if is_top else HWND_TOPMOST
+    user32.SetWindowPos(hwnd, target, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE)
+    return not is_top
+
+
+def execute_action(
+    action_id: str,
+    on_switch_ime: Optional[Callable[[], None]] = None,
+    on_toggle_auto_send: Optional[Callable[[], None]] = None,
+    on_notify: Optional[Callable[[str], None]] = None,
+):
     if not action_id or action_id == "none" or action_id == "voice_ptt":
         return
     if action_id == "send":
@@ -179,6 +206,21 @@ def execute_action(action_id: str, on_switch_ime: Optional[Callable[[], None]] =
     elif action_id == "switch_ime":
         if on_switch_ime:
             on_switch_ime()
+    elif action_id == "toggle_auto_send":
+        if on_toggle_auto_send:
+            on_toggle_auto_send()
+    elif action_id == "clear_input":
+        tap_hotkey("lctrl+a")
+        time.sleep(0.03)
+        tap_hotkey("backspace")
+    elif action_id == "toggle_always_on_top":
+        now_top = _toggle_always_on_top()
+        if on_notify:
+            on_notify("📌 已置顶当前窗口" if now_top else "📌 已取消窗口置顶")
+    elif action_id == "system_mute":
+        user32.keybd_event(0xAD, 0, 0, 0)
+        time.sleep(0.02)
+        user32.keybd_event(0xAD, 0, 2, 0)
     elif action_id == "esc":
         tap_hotkey("esc")
     elif action_id == "undo":

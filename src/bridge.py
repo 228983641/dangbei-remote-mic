@@ -133,6 +133,16 @@ class DangbeiMicBridge:
         self._learning_button_id = button_id or None
         return {"ok": True, "learning_button_id": self._learning_button_id}
 
+    def _emit_toast(self, msg: str):
+        self._toast_message = msg
+        self._toast_at = time.time()
+
+    def _toggle_auto_send(self):
+        new_val = not bool(self.config.get("auto_send_after_voice", False))
+        self.update_config({"auto_send_after_voice": new_val})
+        self._emit_toast("⚡ 已开启「松手自动发送」极速对话模式" if new_val else "已关闭「松手自动发送」")
+        self._log_event("toggle_auto_send", str(new_val))
+
     def _cycle_ime_preset(self):
         cur = self.config.get("ime_preset", "wetype")
         try:
@@ -142,8 +152,7 @@ class DangbeiMicBridge:
             nxt = IME_CYCLE_ORDER[0]
         self.update_config({"ime_preset": nxt})
         name = IME_PRESETS.get(nxt, {}).get("name", nxt)
-        self._toast_message = f"已切换语音输入法：{name}"
-        self._toast_at = time.time()
+        self._emit_toast(f"🔄 已切换语音输入法：{name}")
         self._log_event("switch_ime", name)
 
     def start(self) -> Dict:
@@ -270,7 +279,7 @@ class DangbeiMicBridge:
             if action_id and action_id != "none":
                 threading.Thread(
                     target=execute_action,
-                    args=(action_id, self._cycle_ime_preset),
+                    args=(action_id, self._cycle_ime_preset, self._toggle_auto_send, self._emit_toast),
                     daemon=True,
                 ).start()
 
@@ -356,6 +365,12 @@ class DangbeiMicBridge:
             else:
                 self._log_event("hotkey_stop", f"{self.hotkeys.hotkey} ({self.hotkeys.mode})")
                 self.hotkeys.on_voice_stop()
+                if self.config.get("auto_send_after_voice", False) and self._session_frames >= 15:
+                    # Wait briefly for IME to commit recognized text, then press Enter automatically
+                    def _delayed_send():
+                        time.sleep(0.65)
+                        execute_action("send")
+                    threading.Thread(target=_delayed_send, daemon=True).start()
 
     def _watchdog_loop(self):
         while not self._watchdog_stop.is_set():

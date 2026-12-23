@@ -602,7 +602,7 @@
                 </div>
 
                 <div class="tip-bar" style="margin-top:10px;">
-                  💡 <strong>侧边双键推荐玩法</strong>：🔴 <strong>侧边红键</strong> 设为「一键切换语音输入法」（微信 ↔ 豆包 ↔ Win+H），⚪ <strong>侧边白键</strong> 设为「撤销重说 (Ctrl+Z)」。若电源键或侧边键未响应，选中后点「按遥控器校准键码」再按一下该键即可秒速识别！
+                  💡 <strong>侧边双键高阶玩法</strong>：🔴 <strong>侧边红键</strong> 推荐「⚡ 开关松手自动发送」或「🔄 切换输入法」；⚪ <strong>侧边白键</strong> 推荐「🧹 一键清空重说」或「📌 窗口置顶」/「🌙 息屏开关」。未响应的侧边键点「按遥控器校准键码」即可 1 秒自动识别！
                 </div>
 
                 <!-- Compact Overview of all key mappings -->
@@ -1132,7 +1132,8 @@
         const presetObj = (s.ime_presets || []).find(p => p.id === s.config.ime_preset);
         const presetName = presetObj ? presetObj.name : s.config.ime_preset;
         document.getElementById("heroState").textContent = !s.running ? "已停止" : (s.voice_active ? "● 正在语音输入" : "● 运行中 · 待机");
-        document.getElementById("heroSub").textContent = `当前输入法：${presetName} · 增益 +${Number(s.config.gain_db).toFixed(0)} dB · 40ms 实时流`;
+        const autoSendTag = s.config.auto_send_after_voice ? " · ⚡松手自动发送" : "";
+        document.getElementById("heroSub").textContent = `当前输入法：${presetName} · 增益 +${Number(s.config.gain_db).toFixed(0)} dB${autoSendTag}`;
 
         // Step 1
         setBadge("stRemote", d.remote.found ? (d.remote.connected ? "已连接" : "已配对") : "未配对", d.remote.found ? "badge-ok" : "badge-err");

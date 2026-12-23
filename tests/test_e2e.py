@@ -31,7 +31,7 @@ from src.bridge import DangbeiMicBridge
 from src.config import APP_VERSION, CONFIG_PATH
 from src.hbg_decoder import StreamingHbgDecoder
 from src.ime_profiles import IME_PRESETS, parse_hotkey
-from src.key_mapper import F5SwallowHook
+from src.key_mapper import ACTION_CATALOG, F5SwallowHook, execute_action
 from src.setup_helper import get_desktop_dir, get_desktop_shortcut_path
 from src.updater import check_for_updates
 
@@ -104,10 +104,12 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
     def test_03_all_button_mappings_and_smart_task_view(self):
         executed = []
 
-        def fake_exec(action_id, on_switch_ime=None):
+        def fake_exec(action_id, on_switch_ime=None, on_toggle_auto_send=None, on_notify=None):
             executed.append(action_id)
             if action_id == "switch_ime" and on_switch_ime:
                 on_switch_ime()
+            if action_id == "toggle_auto_send" and on_toggle_auto_send:
+                on_toggle_auto_send()
 
         with patch("src.bridge.save_config"), patch("src.bridge.execute_action", side_effect=fake_exec):
             b = DangbeiMicBridge()
@@ -223,6 +225,47 @@ class TestDangbeiRemoteMicE2E(unittest.TestCase):
         with urllib.request.urlopen("http://127.0.0.1:18765/api/devices", timeout=2) as r:
             devs = json.loads(r.read().decode("utf-8"))
             self.assertGreater(len(devs["devices"]), 0)
+
+
+    def test_08_all_22_actions_dispatch_zero_bugs(self):
+        """Exhaustively test every single action in ACTION_CATALOG + custom hotkeys."""
+        sent_hotkeys = []
+        sent_wheels = []
+        toggled_screen = []
+        toggled_top = []
+        notified = []
+        switched_ime = []
+        toggled_auto = []
+        keybd_calls = []
+
+        with (
+            patch("src.key_mapper.tap_hotkey", side_effect=lambda hk: sent_hotkeys.append(hk)),
+            patch("src.key_mapper._mouse_wheel", side_effect=lambda d: sent_wheels.append(d)),
+            patch("src.key_mapper._toggle_screen_power", side_effect=lambda: toggled_screen.append(1)),
+            patch("src.key_mapper._toggle_always_on_top", side_effect=lambda: (toggled_top.append(1), True)[1]),
+            patch("src.key_mapper.user32.keybd_event", side_effect=lambda vk, *a: keybd_calls.append(vk)),
+        ):
+            for item in ACTION_CATALOG:
+                aid = item["id"]
+                execute_action(
+                    aid,
+                    on_switch_ime=lambda: switched_ime.append(1),
+                    on_toggle_auto_send=lambda: toggled_auto.append(1),
+                    on_notify=lambda m: notified.append(m),
+                )
+            execute_action("custom:lctrl+shift+p")
+
+        # Verify every single category fired cleanly
+        for expected_hk in ["enter", "lalt+tab", "lalt+lshift+tab", "pgup", "pgdn", "lctrl+lalt+tab", "lwin+tab", "esc", "lctrl+z", "lctrl+n", "lwin+lshift+s", "lctrl+c", "lctrl+v", "lwin+d", "lctrl+a", "backspace", "lctrl+shift+p"]:
+            self.assertIn(expected_hk, sent_hotkeys, f"Missing expected hotkey dispatch: {expected_hk}")
+        self.assertEqual(sent_wheels, [120, -120])
+        self.assertEqual(len(toggled_screen), 1)
+        self.assertEqual(len(toggled_top), 1)
+        self.assertEqual(len(notified), 1)
+        self.assertEqual(len(switched_ime), 1)
+        self.assertEqual(len(toggled_auto), 1)
+        self.assertIn(0xAD, keybd_calls)  # system_mute
+        self.assertIn(0xB3, keybd_calls)  # media_play_pause
 
 
 if __name__ == "__main__":

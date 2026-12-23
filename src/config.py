@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from typing import Dict
 
-APP_VERSION = "1.3.7"
+APP_VERSION = "1.4.0"
 
 if getattr(sys, "frozen", False):
     RESOURCE_ROOT = Path(sys._MEIPASS)
@@ -29,6 +29,7 @@ DEFAULT_CONFIG: Dict = {
     "auto_start_service": True,
     "hide_to_tray_on_close": True,
     "swallow_f5": True,
+    "auto_send_after_voice": False,
     "voice_stop_timeout_ms": 300,
     "ai_key_mapping_enabled": True,
     "button_actions": {
