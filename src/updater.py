@@ -148,8 +148,12 @@ def start_download_and_apply(
             )
             bat_path.write_text(bat_content, encoding="gbk", errors="ignore")
 
+            # Strip PyInstaller 6.x _PYI_* env vars so the relaunched onefile .exe
+            # does not inherit the exiting parent's _PYI_PARENT_PROCESS_LEVEL!
+            clean_env = {k: v for k, v in os.environ.items() if not k.startswith("_PYI_")}
             subprocess.Popen(
                 ["cmd.exe", "/c", str(bat_path)],
+                env=clean_env,
                 creationflags=CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS,
                 close_fds=True,
             )
