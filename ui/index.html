@@ -651,7 +651,7 @@
               <div style="display:flex; gap:8px;">
                 <button class="btn btn-soft" onclick="openUrl('https://vb-audio.com/Cable/')">下载 VB-Cable</button>
                 <button class="btn" onclick="post('/api/system/sound')">声音设置</button>
-                <button class="btn" onclick="refreshDevices()">刷新设备</button>
+                <button class="btn" onclick="refreshDevices(undefined, true)">刷新设备</button>
               </div>
             </div>
 
@@ -821,8 +821,8 @@
       }
     }
 
-    async function refreshDevices(selectedName) {
-      const data = await api("/api/devices");
+    async function refreshDevices(selectedName, forceRefresh) {
+      const data = await api("/api/devices" + (forceRefresh ? "?refresh=1" : ""));
       const sel = document.getElementById("deviceSelect");
       const cur = selectedName !== undefined ? selectedName : sel.value;
       sel.innerHTML = `<option value="">自动选择 VB-Cable (CABLE Input)</option>`;

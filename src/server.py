@@ -56,7 +56,8 @@ def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int =
                 self._send_json(bridge.get_status(force_diag=force))
                 return
             if path == "/api/devices":
-                self._send_json({"devices": list_output_devices(refresh=True)})
+                do_refresh = "refresh=1" in self.path
+                self._send_json({"devices": bridge.get_output_devices(refresh=do_refresh)})
                 return
             if path == "/api/update/check":
                 self._send_json(check_for_updates(APP_VERSION))

@@ -9,7 +9,7 @@ import time
 import wave
 from typing import Dict, Optional
 
-from src.audio_sink import VirtualMicSink
+from src.audio_sink import VirtualMicSink, list_output_devices
 from src.config import APP_VERSION, PROJECT_ROOT, load_config, save_config
 from src.etw_hci import BthEtwSniffer
 from src.hbg_decoder import StreamingHbgDecoder
@@ -109,6 +109,18 @@ class DangbeiMicBridge:
                 if self._running:
                     self.sink.start()
             return dict(self.config)
+
+    def get_output_devices(self, refresh: bool = False):
+        if not refresh:
+            return list_output_devices(refresh=False)
+        with self._lock:
+            was_running = self._running
+            if was_running:
+                self.sink.stop()
+            devs = list_output_devices(refresh=True)
+            if was_running:
+                self.sink.start()
+            return devs
 
     def apply_ai_key_preset(self) -> Dict:
         return self.update_config({
