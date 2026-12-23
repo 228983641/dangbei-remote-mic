@@ -1,0 +1,48 @@
+import json
+import sys
+from pathlib import Path
+from typing import Dict
+
+# When frozen by PyInstaller (--onefile), bundled assets live in sys._MEIPASS,
+# while user-writable config/test files live next to the executable.
+if getattr(sys, "frozen", False):
+    RESOURCE_ROOT = Path(sys._MEIPASS)
+    APP_DIR = Path(sys.executable).resolve().parent
+else:
+    RESOURCE_ROOT = Path(__file__).resolve().parent.parent
+    APP_DIR = RESOURCE_ROOT
+
+PROJECT_ROOT = APP_DIR
+CONFIG_PATH = APP_DIR / "config.json"
+
+DEFAULT_CONFIG: Dict = {
+    "ime_preset": "wetype",
+    "custom_hotkey": "lalt+z",
+    "custom_mode": "hold",
+    "gain_db": 8.0,
+    "output_device": "",
+    "auto_start_service": True,
+    "voice_stop_timeout_ms": 280,
+    "ai_key_mapping_enabled": False,
+    "key_bindings": {
+        "0x28": "enter",   # OK / Enter
+        "0x29": "esc",     # Back / Esc
+    },
+    "port": 18765,
+}
+
+
+def load_config() -> Dict:
+    cfg = dict(DEFAULT_CONFIG)
+    if CONFIG_PATH.exists():
+        try:
+            saved = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(saved, dict):
+                cfg.update(saved)
+        except Exception:
+            pass
+    return cfg
+
+
+def save_config(cfg: Dict):
+    CONFIG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
