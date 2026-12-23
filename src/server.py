@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from src.audio_sink import list_output_devices
 from src.bridge import TEST_WAV_PATH, DangbeiMicBridge
-from src.config import RESOURCE_ROOT
+from src.config import APP_VERSION, RESOURCE_ROOT
 from src.setup_helper import (
     create_desktop_shortcut,
     open_bluetooth_settings,
@@ -16,6 +16,7 @@ from src.setup_helper import (
     set_etw_sensitive_flag,
     set_startup_enabled,
 )
+from src.updater import check_for_updates, get_update_progress, start_download_and_apply
 
 UI_INDEX = RESOURCE_ROOT / "ui" / "index.html"
 
@@ -57,6 +58,12 @@ def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int =
             if path == "/api/devices":
                 self._send_json({"devices": list_output_devices(refresh=True)})
                 return
+            if path == "/api/update/check":
+                self._send_json(check_for_updates(APP_VERSION))
+                return
+            if path == "/api/update/progress":
+                self._send_json(get_update_progress())
+                return
             if path == "/api/test/audio.wav":
                 if not TEST_WAV_PATH.exists():
                     self._send_json({"error": "no_recording"}, 404)
@@ -96,6 +103,10 @@ def create_server(bridge: DangbeiMicBridge, host: str = "127.0.0.1", port: int =
             if path == "/api/setup/desktop-shortcut":
                 ok = create_desktop_shortcut()
                 self._send_json({"ok": ok})
+                return
+            if path == "/api/update/apply":
+                url = str(body.get("download_url", ""))
+                self._send_json(start_download_and_apply(url, on_before_exit=bridge.stop))
                 return
             if path == "/api/setup/etw":
                 enabled = bool(body.get("enabled", True))

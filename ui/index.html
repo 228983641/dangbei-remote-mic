@@ -463,7 +463,19 @@
 
           <!-- 通用设置 -->
           <div class="card">
-            <div class="card-hdr"><div class="card-title">通用设置与快捷启动</div></div>
+            <div class="card-hdr"><div class="card-title">通用设置与软件更新</div></div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">软件版本与一键更新</div>
+                <div id="updateSub" class="setting-sub">自动从 GitHub Releases 检查最新版，支持一键下载并原地替换重启</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span id="updateBadge" class="badge badge-info">v1.3.0</span>
+                <button id="btnCheckUpdate" class="btn" onclick="checkUpdate()">检查更新</button>
+                <button id="btnApplyUpdate" class="btn btn-primary" style="display:none;" onclick="applyUpdate()">一键更新</button>
+              </div>
+            </div>
 
             <div class="setting-row">
               <div>
@@ -703,9 +715,12 @@
             <div class="setting-row">
               <div>
                 <div class="setting-title">当前版本与开源仓库</div>
-                <div id="aboutVer" class="setting-sub">v1.2.0 · MIT 开源协议</div>
+                <div id="aboutVer" class="setting-sub">v1.3.0 · MIT 开源协议</div>
               </div>
-              <button class="btn btn-primary" onclick="openUrl('https://github.com/228983641/dangbei-remote-mic')">打开 GitHub 主页</button>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-soft" onclick="checkUpdate()">检查更新</button>
+                <button class="btn btn-primary" onclick="openUrl('https://github.com/228983641/dangbei-remote-mic')">打开 GitHub 主页</button>
+              </div>
             </div>
             <div class="setting-row">
               <div>
@@ -992,6 +1007,68 @@
       poll(false);
     }
 
+    let latestDownloadUrl = "";
+    let updateTimer = null;
+
+    async function checkUpdate() {
+      const btn = document.getElementById("btnCheckUpdate");
+      btn.textContent = "检查中...";
+      btn.disabled = true;
+      try {
+        const r = await api("/api/update/check");
+        if (!r.ok) {
+          showToast("检查更新失败：" + (r.error || "网络异常"));
+          document.getElementById("updateSub").textContent = "检查失败，请稍后重试或前往 GitHub Releases";
+        } else if (r.has_update) {
+          latestDownloadUrl = r.download_url || "";
+          setBadge("updateBadge", `有新版 v${r.latest_version}`, "badge-ok");
+          document.getElementById("updateSub").textContent = `发现新版本 v${r.latest_version}（${r.size_mb || 60} MB），点击右侧一键下载更新！`;
+          const abtn = document.getElementById("btnApplyUpdate");
+          abtn.style.display = latestDownloadUrl ? "inline-block" : "none";
+          showToast(`发现新版本 v${r.latest_version}！`);
+        } else {
+          setBadge("updateBadge", `v${r.current_version} 最新`, "badge-ok");
+          document.getElementById("updateSub").textContent = `当前已是最新版本 (v${r.current_version})`;
+          document.getElementById("btnApplyUpdate").style.display = "none";
+          showToast("当前已是最新版本！");
+        }
+      } catch (e) {
+        showToast("检查更新异常");
+      } finally {
+        btn.textContent = "检查更新";
+        btn.disabled = false;
+      }
+    }
+
+    async function applyUpdate() {
+      if (!latestDownloadUrl) return;
+      const abtn = document.getElementById("btnApplyUpdate");
+      abtn.disabled = true;
+      abtn.textContent = "下载中...";
+      const r = await post("/api/update/apply", { download_url: latestDownloadUrl });
+      if (!r.ok) {
+        showToast(r.error || "无法启动更新");
+        abtn.disabled = false;
+        abtn.textContent = "一键更新";
+        return;
+      }
+      showToast("正在后台下载新版，完成后将自动重启...");
+      clearInterval(updateTimer);
+      updateTimer = setInterval(async () => {
+        try {
+          const p = await api("/api/update/progress");
+          document.getElementById("updateSub").textContent = p.message || `正在下载 ${p.percent}%`;
+          abtn.textContent = p.status === "applying" ? "正在重启..." : `下载 ${p.percent}%`;
+          if (p.status === "error") {
+            clearInterval(updateTimer);
+            showToast(p.message);
+            abtn.disabled = false;
+            abtn.textContent = "重试更新";
+          }
+        } catch (e) {}
+      }, 400);
+    }
+
     async function createShortcut() {
       const r = await post("/api/setup/desktop-shortcut");
       if (r.ok) showToast("已创建桌面快捷方式「当贝无线麦」！");
@@ -1104,6 +1181,9 @@
 
         document.getElementById("statusVer").textContent = "v" + s.app_version;
         document.getElementById("aboutVer").textContent = `v${s.app_version} · MIT 开源协议`;
+        if (!latestDownloadUrl && document.getElementById("updateBadge").textContent.startsWith("v")) {
+          document.getElementById("updateBadge").textContent = "v" + s.app_version;
+        }
 
         if (!initDone) {
           initDone = true;

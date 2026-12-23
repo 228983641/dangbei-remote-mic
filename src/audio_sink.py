@@ -134,6 +134,11 @@ class VirtualMicSink:
             return True
 
     def push_pcm_16k(self, pcm_16k: np.ndarray):
+        if not self._stream or not self._stream.active:
+            try:
+                self.start()
+            except Exception:
+                return
         if not self._stream:
             return
         resampled = _resample_linear(pcm_16k, self._target_rate)

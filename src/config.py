@@ -1,9 +1,10 @@
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Dict
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 
 if getattr(sys, "frozen", False):
     RESOURCE_ROOT = Path(sys._MEIPASS)
@@ -13,7 +14,10 @@ else:
     APP_DIR = RESOURCE_ROOT
 
 PROJECT_ROOT = APP_DIR
-CONFIG_PATH = APP_DIR / "config.json"
+_DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(APP_DIR))) / "DangbeiRemoteMic"
+_DATA_DIR.mkdir(parents=True, exist_ok=True)
+CONFIG_PATH = _DATA_DIR / "config.json"
+_LEGACY_CONFIG_PATH = APP_DIR / "config.json"
 
 DEFAULT_CONFIG: Dict = {
     "ime_preset": "wetype",
@@ -64,9 +68,10 @@ DEFAULT_CONFIG: Dict = {
 
 def load_config() -> Dict:
     cfg = dict(DEFAULT_CONFIG)
-    if CONFIG_PATH.exists():
+    src_path = CONFIG_PATH if CONFIG_PATH.exists() else _LEGACY_CONFIG_PATH
+    if src_path.exists():
         try:
-            saved = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            saved = json.loads(src_path.read_text(encoding="utf-8"))
             if isinstance(saved, dict):
                 cfg.update(saved)
         except Exception:

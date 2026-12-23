@@ -114,9 +114,20 @@ def set_startup_enabled(enabled: bool) -> bool:
         return False
 
 
+def get_desktop_dir() -> str:
+    """Resolve the user's real Windows Desktop folder (handles F:\\Desktop, OneDrive Desktop, etc.)."""
+    try:
+        buf = ctypes.create_unicode_buffer(260)
+        # CSIDL_DESKTOPDIRECTORY = 0x0010
+        if ctypes.windll.shell32.SHGetFolderPathW(0, 0x0010, 0, 0, buf) == 0 and buf.value:
+            return buf.value
+    except Exception:
+        pass
+    return os.path.join(os.path.expanduser("~"), "Desktop")
+
+
 def get_desktop_shortcut_path() -> str:
-    desktop = os.path.join(os.path.expanduser("~"), "Desktop")
-    return os.path.join(desktop, "当贝无线麦.lnk")
+    return os.path.join(get_desktop_dir(), "当贝无线麦.lnk")
 
 
 def has_desktop_shortcut() -> bool:

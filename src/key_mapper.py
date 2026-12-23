@@ -54,7 +54,7 @@ user32.PostThreadMessageW.restype = wt.BOOL
 
 # All physical buttons on the white Dangbei HBG RC remote (front + 2 side buttons)
 REMOTE_BUTTONS: List[Dict] = [
-    {"id": "power",      "name": "电源键",     "default_code": "cc:0x0030",  "default_action": "screen_toggle", "desc": "顶部红色圆键：按一下息屏，再按一下开屏"},
+    {"id": "power",      "name": "电源键 (多数仅红外)", "default_code": "cc:0x0030",  "default_action": "screen_toggle", "desc": "注：多数当贝遥控器电源键为纯红外(不发蓝牙包)；如需息屏/开屏建议绑到侧边红/白键或菜单键"},
     {"id": "voice",      "name": "语音键",     "default_code": "kbd:0x3e",   "default_action": "voice_ptt",     "desc": "内置语音麦克风主按键（按住说话、松手上屏）", "locked": True},
     {"id": "up",         "name": "方向上",     "default_code": "kbd:0x52",   "default_action": "scroll_up",     "desc": "圆环上键：默认对话向上滚动"},
     {"id": "down",       "name": "方向下",     "default_code": "kbd:0x51",   "default_action": "scroll_down",   "desc": "圆环下键：默认对话向下滚动"},
