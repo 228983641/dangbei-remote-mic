@@ -153,11 +153,11 @@ powershell -ExecutionPolicy Bypass -File build_exe.ps1
   <tr>
     <td align="center">
       <b>微信赞赏 / 收款码</b><br/><br/>
-      <img src="assets/donate_wechat.png" alt="微信收款码" width="220" />
+      <img src="assets/donate_wechat.png" alt="微信收款码" width="280" />
     </td>
     <td align="center">
       <b>支付宝收款码</b><br/><br/>
-      <img src="assets/donate_alipay.jpg" alt="支付宝收款码" width="220" />
+      <img src="assets/donate_alipay.jpg" alt="支付宝收款码" width="280" />
     </td>
   </tr>
 </table>
