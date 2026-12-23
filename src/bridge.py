@@ -64,6 +64,9 @@ class DangbeiMicBridge:
         self._learning_button_id: Optional[str] = None
         self._toast_message = ""
         self._toast_at = 0.0
+        # Smart Task View state machine (so Home / Left / Right open Task View and D-pad navigates smoothly)
+        self._task_view_open = False
+        self._task_view_ts = 0.0
 
         # Test recording state
         self._test_mode = False
@@ -224,6 +227,37 @@ class DangbeiMicBridge:
 
         if self.config.get("ai_key_mapping_enabled") and btn_id and btn_id != "voice":
             action_id = self.config.get("button_actions", {}).get(btn_id, "none")
+
+            # Auto-expire Task View state after 15s of inactivity
+            if self._task_view_open and (now - self._task_view_ts) > 15.0:
+                self._task_view_open = False
+
+            # Smart Task View state machine:
+            # - If Task View is open: let native D-pad arrows navigate 1 step cleanly (no extra scroll/Alt+Tab),
+            #   OK confirms (native Enter) and exits Task View, Back/Home closes Task View.
+            if self._task_view_open:
+                if btn_id in ("left", "right", "up", "down"):
+                    self._task_view_ts = now
+                    return
+                if btn_id == "ok":
+                    self._task_view_open = False
+                    return
+                if btn_id in ("back", "home"):
+                    self._task_view_open = False
+                    threading.Thread(target=execute_action, args=("esc",), daemon=True).start()
+                    return
+
+            # Opening Task View via Home (task_view) or first Left/Right press (smart_app_switch)
+            if action_id in ("task_view", "smart_app_switch"):
+                self._task_view_open = True
+                self._task_view_ts = now
+                threading.Thread(target=execute_action, args=("task_view",), daemon=True).start()
+                return
+
+            # Avoid double-Enter on OK (native HID keyboard already sends Enter)
+            if btn_id == "ok" and action_id == "send":
+                return
+
             if action_id and action_id != "none":
                 threading.Thread(
                     target=execute_action,
